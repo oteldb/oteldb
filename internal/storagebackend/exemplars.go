@@ -124,8 +124,12 @@ func (q *exemplarQuerier) Select(
 func (q *exemplarQuerier) fetch(
 	ctx context.Context, lo, hi int64, matchers []*labels.Matcher,
 ) ([]*fetch.Batch, error) {
-	it, err := q.b.src.ExemplarFetcher(q.b.tenant).Fetch(ctx, fetch.Request{
-		Tenant:   q.b.tenant,
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	it, err := q.b.src.ExemplarFetcher(tenant).Fetch(ctx, fetch.Request{
+		Tenant:   tenant,
 		Signal:   signal.Exemplar,
 		Start:    lo,
 		End:      hi,

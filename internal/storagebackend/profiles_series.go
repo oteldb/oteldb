@@ -20,6 +20,10 @@ var _ profilestorage.SeriesQuerier = (*ProfileQuerier)(nil)
 
 // SelectSeries sums profile values without reading stack IDs or symbols.
 func (q *ProfileQuerier) SelectSeries(ctx context.Context, params profilestorage.SelectSeriesParams) ([]int64, error) {
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	ctx = q.b.queryContext(ctx)
 	n, err := params.NumBuckets()
 	if err != nil {
@@ -44,10 +48,10 @@ func (q *ProfileQuerier) SelectSeries(ctx context.Context, params profilestorage
 		return nil, errors.New("profile series time range exceeds timestamp bounds")
 	}
 	req := fetch.Request{
-		Tenant: q.b.tenant, Signal: signal.Profile, Start: lo, End: hi - 1,
+		Tenant: tenant, Signal: signal.Profile, Start: lo, End: hi - 1,
 		Matchers: matchers, Projection: []string{sigprofile.ColValue}, Recycle: true,
 	}
-	it, err := q.b.src.ProfileFetcher(q.b.tenant).Fetch(ctx, req)
+	it, err := q.b.src.ProfileFetcher(tenant).Fetch(ctx, req)
 	if err != nil {
 		return nil, errors.Wrap(err, "fetch profile series")
 	}

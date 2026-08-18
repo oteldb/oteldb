@@ -95,7 +95,7 @@ func TestLogAbsentMatcherPushdown(t *testing.T) {
 			}
 			n := &logStreamNode{q: b.Logs(), selector: []logql.LabelMatcher{m}}
 			lo, hi := fetchWindow(base.Add(-time.Second), base.Add(time.Hour))
-			matchers, _, pushed := n.streamFilters(ctx, lo, hi)
+			matchers, _, pushed := n.streamFilters(ctx, "", lo, hi)
 			assert.Equal(t, tt.pushed, pushed)
 			for _, matcher := range matchers {
 				assert.Nil(t, matcher.Spec, "arbitrary attribute types cannot promise storage's text representation")
