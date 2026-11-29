@@ -40,7 +40,7 @@ func testNativeDiskSeriesFileHTTPReopen(t *testing.T, chunks, async bool) {
 	t.Helper()
 	ctx := t.Context()
 	var cfg storagebackend.Config
-	require.NoError(t, yaml.Unmarshal([]byte("backend: file\nmetric_disk_series: true\nmetric_resident_head_bytes: 16 MiB\nread_cache_bytes: 0\nnative_query_cache_bytes: 0\n"), &cfg))
+	require.NoError(t, yaml.Unmarshal([]byte("backend: file\nmetric_resident_head_bytes: 16 MiB\nread_cache_bytes: 0\nnative_query_cache_bytes: 0\n"), &cfg))
 	cfg.MetricSeriesChunks, cfg.MetricAsyncPressureFlush = chunks, async
 	if async {
 		cfg.MetricResidentHeadBytes = new(xbytes.Bytes(1 << 20))
