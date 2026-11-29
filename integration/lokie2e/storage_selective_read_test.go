@@ -82,4 +82,23 @@ func TestStorageBackendSelectiveFileRead(t *testing.T) {
 			assert.Zero(t, be.Reads(), be.Report())
 		}
 	}
+
+	// The response limit also bounds payload gathering for a dense, full-stream window.
+	const limit = 10
+	end := base + pcommon.Timestamp(rows-1)*pcommon.Timestamp(time.Millisecond)
+	resp, err := client.QueryRange(ctx, lokiapi.QueryRangeParams{
+		Query: `{service_name="early"}`, Start: lokiapi.NewOptLokiTime(asLokiTime(base)),
+		End: lokiapi.NewOptLokiTime(asLokiTime(end)), Limit: lokiapi.NewOptInt(limit),
+	})
+	require.NoError(t, err)
+	streams, ok := resp.Data.GetStreamsResult()
+	require.True(t, ok)
+	require.Len(t, streams.Result, 1)
+	require.Len(t, streams.Result[0].Values, limit)
+	var got, want []string
+	for i, entry := range streams.Result[0].Values {
+		got = append(got, entry.V)
+		want = append(want, fmt.Sprintf("early message %d", (rows-1-i)%64))
+	}
+	assert.ElementsMatch(t, want, got)
 }
