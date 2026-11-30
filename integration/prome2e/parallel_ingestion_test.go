@@ -36,9 +36,23 @@ func TestNativeConcurrentIngestionPressureReopen(t *testing.T) {
 		t.Parallel()
 		testNativeConcurrentIngestionPressureReopen(t, 2, true)
 	})
+	t.Run("sparse-chunks-packed-wal", func(t *testing.T) {
+		t.Parallel()
+		testNativeConcurrentIngestionPressureReopen(t, 2, true, func(cfg *storagebackend.Config) {
+			cfg.MetricPackedWAL = true
+			cfg.AggregateStats = new(false)
+		})
+	})
+	t.Run("sparse-chunks-wal-off", func(t *testing.T) {
+		t.Parallel()
+		testNativeConcurrentIngestionPressureReopen(t, 2, true, func(cfg *storagebackend.Config) {
+			cfg.WALSync = "off"
+			cfg.AggregateStats = new(false)
+		})
+	})
 }
 
-func testNativeConcurrentIngestionPressureReopen(t *testing.T, generations int, fixedRotation bool) {
+func testNativeConcurrentIngestionPressureReopen(t *testing.T, generations int, fixedRotation bool, configure ...func(*storagebackend.Config)) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := storagebackend.Config{
@@ -53,6 +67,9 @@ func testNativeConcurrentIngestionPressureReopen(t *testing.T, generations int, 
 	}
 	if fixedRotation {
 		cfg.MetricHeadRotationBytes = new(xbytes.Bytes(16 << 10))
+	}
+	for _, apply := range configure {
+		apply(&cfg)
 	}
 	open := func() (*storagebackend.Backend, func(context.Context) error) {
 		be, closeStore, err := storagebackend.Open(ctx, cfg, zap.NewNop(), &app.Telemetry{})
