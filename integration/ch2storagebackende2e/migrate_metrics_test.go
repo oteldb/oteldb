@@ -121,7 +121,7 @@ func TestMigrateMetrics(t *testing.T) {
 
 	query := func(q string) float64 {
 		t.Helper()
-		iq, err := engine.NewInstantQuery(ctx, back, promql.NewPrometheusQueryOpts(false, 0), q, base)
+		iq, err := engine.NewInstantQuery(ctx, back, promql.NewPrometheusQueryOpts(false, 0, nil), q, base)
 		require.NoError(t, err)
 		defer iq.Close()
 		res := iq.Exec(ctx)

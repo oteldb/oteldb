@@ -44,8 +44,8 @@ var unaryFuncs = map[string]func(float64) float64{
 	"sinh":  math.Sinh,
 	"tan":   math.Tan,
 	"tanh":  math.Tanh,
-	"deg":   func(v float64) float64 { return v * 180 / math.Pi },
-	"rad":   func(v float64) float64 { return v * math.Pi / 180 },
+	"deg":   func(v float64) float64 { return v * (180 / math.Pi) },
+	"rad":   func(v float64) float64 { return v * (math.Pi / 180) },
 }
 
 // unaryFn applies a per-sample function to its input, dropping __name__ because the result is
