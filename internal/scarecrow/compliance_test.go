@@ -73,7 +73,7 @@ func (s *scoreboard) Run(name string, f func(*testing.T)) bool {
 // compliancePassing is the number of corpus files that pass today. It is asserted rather than
 // merely logged so a regression fails the build, and it is shared with the pushdown suite, which
 // requires the same number with every capability enabled.
-const compliancePassing = 6
+const compliancePassing = 7
 
 // complianceOpts enables every experimental gate the corpus exercises.
 func complianceOpts() scarecrow.Opts {
@@ -81,10 +81,9 @@ func complianceOpts() scarecrow.Opts {
 		EnableAtModifier:     true,
 		EnableNegativeOffset: true,
 		Parser: parser.Options{
-			EnableExperimentalFunctions:  true,
-			ExperimentalDurationExpr:     true,
-			EnableExtendedRangeSelectors: true,
-			EnableBinopFillModifiers:     true,
+			EnableExperimentalFunctions: true,
+			EnableBinopFillModifiers:    true,
+			EnableUnquotedUTF8Names:     true,
 		},
 	}
 }

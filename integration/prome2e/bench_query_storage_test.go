@@ -60,7 +60,7 @@ func BenchmarkPromQLStorage(b *testing.B) {
 	} {
 		b.Run(tt.name, func(b *testing.B) {
 			exec := func() *promql.Result {
-				q, err := engine.NewRangeQuery(ctx, backend, promql.NewPrometheusQueryOpts(false, 0), tt.query, start, end, step)
+				q, err := engine.NewRangeQuery(ctx, backend, promql.NewPrometheusQueryOpts(false, 0, nil), tt.query, start, end, step)
 				require.NoError(b, err)
 				defer q.Close()
 				res := q.Exec(ctx)

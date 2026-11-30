@@ -59,7 +59,7 @@ func BenchmarkPromQLNodeExporter(b *testing.B) {
 	})
 	require.NoError(b, err)
 
-	opts := promql.NewPrometheusQueryOpts(false, 0)
+	opts := promql.NewPrometheusQueryOpts(false, 0, nil)
 	start := end.Add(-2 * time.Minute) // matches the suite's 120s lookback for the range query
 	step := 15 * time.Second
 

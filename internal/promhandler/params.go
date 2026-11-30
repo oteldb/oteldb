@@ -190,6 +190,7 @@ func parseQueryOpts(
 	return promql.NewPrometheusQueryOpts(
 		statsParam.Or("") == "all",
 		delta,
+		nil,
 	), nil
 }
 
