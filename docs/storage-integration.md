@@ -71,11 +71,12 @@ exposing flags/env to disable them (e.g. `--storage.read-cache-bytes=0`).
 Optionally, add a `storage.RecommendedOptions(backend, ramBytes)` helper to the library so the
 sane-sizing logic lives there and oteldb just opts into the bundle.
 
-> **Implemented** in `cmd/oteldb/storage_backend.go` (`resolveCacheSettings` / `cacheOptions`):
-> all three default on. `read_cache_bytes` / `decode_cache_bytes` size to a fraction of the Go
-> memory limit (floors 128 MiB / 64 MiB); an explicit `0` disables a byte cache and
-> `aggregate_stats: false` disables the sidecar. Config block: `storage.{read_cache_bytes,
-> decode_cache_bytes,aggregate_stats}`.
+The backend read cache defaults to one sixteenth of the Go memory limit with a 128 MiB floor.
+The per-tenant decode cache defaults to one eighth of the detected memory budget with a 64 MiB
+floor. The decode admission default subtracts both cache budgets from half the detected memory
+budget. Set `storage.decode_cache_bytes` or `storage.read_cache_bytes` to override either cache
+size. An explicit `0` disables the corresponding cache. Set `storage.aggregate_stats: false`
+to disable the aggregate sidecar.
 
 Native metric scanners share overlapping series enumeration, aggregates and count grids across
 queries. The first overlapping call supplies the snapshot; canceling one caller leaves work running

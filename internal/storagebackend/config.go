@@ -47,9 +47,8 @@ type Config struct {
 	// enables it by default, sized from available RAM. Set to 0 to disable. No effect for the
 	// ephemeral memory backend.
 	ReadCacheBytes *xbytes.Bytes `json:"read_cache_bytes" yaml:"read_cache_bytes"`
-	// DecodeCacheBytes sizes the per-tenant LRU cache of decoded part columns (plus concurrent
-	// prefetch of a fetch's parts). Enabled by default, sized from available RAM; set to 0 to
-	// disable.
+	// DecodeCacheBytes sizes the per-tenant LRU cache of decoded column blocks and parsed directories.
+	// Unset uses one eighth of the detected memory budget with a 64 MiB floor. Set to 0 to disable.
 	DecodeCacheBytes *xbytes.Bytes `json:"decode_cache_bytes" yaml:"decode_cache_bytes"`
 	// NativeQueryCacheBytes bounds completed native metric results. Unset uses 64 MiB; zero disables.
 	NativeQueryCacheBytes *xbytes.Bytes `json:"native_query_cache_bytes" yaml:"native_query_cache_bytes"`
