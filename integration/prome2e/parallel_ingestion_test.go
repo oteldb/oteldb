@@ -5,6 +5,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
@@ -17,6 +18,9 @@ import (
 	"go.uber.org/zap"
 	"golang.org/x/sync/errgroup"
 
+	"github.com/oteldb/storage/backend/bucketindex"
+	backendfile "github.com/oteldb/storage/backend/file"
+
 	"github.com/oteldb/oteldb/integration"
 	"github.com/oteldb/oteldb/internal/promapi"
 	"github.com/oteldb/oteldb/internal/promrw"
@@ -26,51 +30,40 @@ import (
 
 func TestNativeConcurrentIngestionPressureReopen(t *testing.T) {
 	t.Parallel()
-	for _, generations := range []int{1, 2} {
-		t.Run(strconv.Itoa(generations), func(t *testing.T) {
-			t.Parallel()
-			testNativeConcurrentIngestionPressureReopen(t, generations, false)
-		})
-	}
-	t.Run("fixed-rotation-two", func(t *testing.T) {
+	t.Run("defaults", func(t *testing.T) {
 		t.Parallel()
-		testNativeConcurrentIngestionPressureReopen(t, 2, true)
-	})
-	t.Run("sparse-chunks-packed-wal", func(t *testing.T) {
-		t.Parallel()
-		testNativeConcurrentIngestionPressureReopen(t, 2, true, func(cfg *storagebackend.Config) {
-			cfg.MetricPackedWAL = true
+		testNativeConcurrentIngestionPressureReopen(t, func(cfg *storagebackend.Config) {
 			cfg.AggregateStats = new(false)
+		})
+	})
+	t.Run("one-generation", func(t *testing.T) {
+		t.Parallel()
+		testNativeConcurrentIngestionPressureReopen(t, func(cfg *storagebackend.Config) {
+			cfg.MetricPressureGenerations = 1
 		})
 	})
 	t.Run("sparse-chunks-wal-off", func(t *testing.T) {
 		t.Parallel()
-		testNativeConcurrentIngestionPressureReopen(t, 2, true, func(cfg *storagebackend.Config) {
+		testNativeConcurrentIngestionPressureReopen(t, func(cfg *storagebackend.Config) {
 			cfg.WALSync = "off"
 			cfg.AggregateStats = new(false)
+			cfg.MetricHeadRotationBytes = new(xbytes.Bytes(16 << 10))
 		})
 	})
 }
 
-func testNativeConcurrentIngestionPressureReopen(t *testing.T, generations int, fixedRotation bool, configure ...func(*storagebackend.Config)) {
+func testNativeConcurrentIngestionPressureReopen(t *testing.T, configure func(*storagebackend.Config)) {
 	t.Helper()
 	ctx := t.Context()
 	cfg := storagebackend.Config{
 		Backend: "file", Dir: t.TempDir(), FlushInterval: time.Hour,
-		MetricSeriesChunks: true, MetricAsyncPressureFlush: true,
-		MetricPressureGenerations: generations,
-		MetricResidentHeadBytes:   new(xbytes.Bytes(64 << 10)),
-		BuildMemoryBytes:          new(xbytes.Bytes(256 << 20)),
-		MergeMemoryBytes:          new(xbytes.Bytes(128 << 20)),
-		MetricFlushMemoryBytes:    new(xbytes.Bytes(32 << 20)),
-		ReadCacheBytes:            new(xbytes.Bytes(0)), NativeQueryCacheBytes: new(xbytes.Bytes(0)),
+		MetricResidentHeadBytes: new(xbytes.Bytes(64 << 10)),
+		BuildMemoryBytes:        new(xbytes.Bytes(256 << 20)),
+		MergeMemoryBytes:        new(xbytes.Bytes(128 << 20)),
+		MetricFlushMemoryBytes:  new(xbytes.Bytes(32 << 20)),
+		ReadCacheBytes:          new(xbytes.Bytes(0)), NativeQueryCacheBytes: new(xbytes.Bytes(0)),
 	}
-	if fixedRotation {
-		cfg.MetricHeadRotationBytes = new(xbytes.Bytes(16 << 10))
-	}
-	for _, apply := range configure {
-		apply(&cfg)
-	}
+	configure(&cfg)
 	open := func() (*storagebackend.Backend, func(context.Context) error) {
 		be, closeStore, err := storagebackend.Open(ctx, cfg, zap.NewNop(), &app.Telemetry{})
 		require.NoError(t, err)
@@ -135,6 +128,13 @@ func testNativeConcurrentIngestionPressureReopen(t *testing.T, generations int, 
 		}
 		check("live active/frozen generations")
 		require.NoError(t, closeStore(ctx))
+		files, err := backendfile.New(filepath.Join(cfg.Dir, "parts"))
+		require.NoError(t, err)
+		catalog, _, err := bucketindex.LoadVersioned(ctx, files, "default/metrics/"+bucketindex.Object)
+		require.NoError(t, err)
+		require.NotEmpty(t, catalog.SeriesRoots)
+		packed := catalog.MetricFeatures&bucketindex.MetricFeaturePackedWAL != 0
+		require.Equal(t, cfg.WALSync != "off" && cfg.MetricPressureGenerations != 1, packed)
 		be, closeStore = open()
 		check("reopened")
 	}

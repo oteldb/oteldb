@@ -8,42 +8,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestMetricAsyncPressureFlushConfig(t *testing.T) {
+func TestRetiredMetricIngestionOptionsLoad(t *testing.T) {
 	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		cfg  Config
-		err  string
-	}{
-		{name: "default"},
-		{name: "file", cfg: Config{Backend: "file", MetricAsyncPressureFlush: true}},
-		{name: "s3-wal", cfg: Config{Backend: "s3", WALDir: "wal", MetricAsyncPressureFlush: true}},
-		{name: "memory", cfg: Config{Backend: "memory", MetricAsyncPressureFlush: true}, err: "requires a file or s3 backend"},
-		{name: "no-wal", cfg: Config{Backend: "s3", MetricAsyncPressureFlush: true}, err: "requires a WAL directory"},
-		{
-			name: "read-only", cfg: Config{Backend: "file", MetricAsyncPressureFlush: true, ReadOnly: true},
-			err: "requires a standalone writable engine",
-		},
-		{name: "cluster", cfg: Config{
-			Backend: "file", MetricAsyncPressureFlush: true,
-			Cluster: &ClusterConfig{Etcd: []string{"localhost:2379"}},
-		}, err: "requires a standalone writable engine"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			err := tc.cfg.validate()
-			if tc.err != "" {
-				require.ErrorContains(t, err, tc.err)
-				return
-			}
-			require.NoError(t, err)
-			require.Equal(t, tc.cfg.MetricAsyncPressureFlush, storeOptions(tc.cfg, cacheSettings{}).MetricAsyncPressureFlush)
-		})
-	}
-	const data = `{"backend":"file","metric_async_pressure_flush":true}`
+	const data = `{"backend":"file","metric_pressure_generations":2,"metric_disk_series":true,
+		"metric_separate_series":true,"metric_series_chunks":false,"metric_async_pressure_flush":false,"metric_packed_wal":true}`
 	var jsonConfig, yamlConfig Config
 	require.NoError(t, json.Unmarshal([]byte(data), &jsonConfig))
 	require.NoError(t, yaml.Unmarshal([]byte(data), &yamlConfig))
-	require.True(t, jsonConfig.MetricAsyncPressureFlush)
+	require.NoError(t, jsonConfig.validate())
 	require.Equal(t, jsonConfig, yamlConfig)
+	require.Equal(t, Config{Backend: "file", MetricPressureGenerations: 2}, jsonConfig)
 }

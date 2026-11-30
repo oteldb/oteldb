@@ -297,9 +297,8 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   `storage.metric_series_cache_bytes` accepts a positive byte size for each metric engine's
   historical ID/watermark cache; unset uses the library's 512 MiB limit, allocated on demand.
   This cache survives ordinary flushes and is separate from the resident head pressure target.
-  With two standalone pressure generations, `storage.metric_head_rotation_bytes`
-  can set the active generation target independently of the resident limit.
-  Set it to a positive size at most half of `storage.metric_resident_head_bytes`.
+  For standalone engines with two pressure generations, the active generation rotates at half
+  the resident head target. `storage.metric_head_rotation_bytes` can lower that threshold.
   `storage.metric_resident_head_bytes` accepts a positive byte size; unset uses the library's
   128 MiB target. One atomic batch may exceed the target, and the next write applies pressure
   maintenance. Large old WALs can require a larger target to replay without changing the journal.
@@ -313,29 +312,28 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   `interval` syncs every 200 ms by default. `off` disables logging and replay for a standalone
   store. A crash loses writes that have yet to reach immutable parts. Recover and flush any existing
   WAL segments before switching to `off`. Flushed parts remain readable after reopening.
-- **Overlapping metric pressure flush:** `storage.metric_async_pressure_flush: true` lets writes
-  continue while a frozen generation is encoded. It requires a durable writable
-  standalone engine and a WAL directory or explicit `wal_sync: off`. Rotation starts at half the
-  resident head target; reaching the full aggregate active/frozen target applies backpressure.
-  Prepared batches have a separate bounded scratch allowance. One frozen build and the existing
-  WAL/checkpoint publication order remain in use. The option is disabled by default.
+- **Overlapping metric pressure flush** lets writes continue while frozen generations are encoded.
+  It turns on automatically for standalone, writable disk-index engines with a local WAL or
+  explicit `wal_sync: off`. Reaching the aggregate active/frozen head target applies backpressure.
 - **Shared metric series.** New standalone catalogs on backends with native bounded reads store
   descriptors and postings in shared metadata runs. Existing catalogs retain their layout,
   and clustered engines use part-local indexes. Separate-series catalogs always use independent
   metric chunks. The async pressure pipeline supports parallel sample parts and up to two
   frozen generations with this layout.
-- **Bounded generation overlap:** `storage.metric_pressure_generations: 2` permits two frozen
+- **Bounded generation overlap** defaults to two frozen
   generations to build independently, with ordered catalog publication and WAL checkpoints.
-  It requires asynchronous pressure flushing; zero or one keeps the original single generation.
+  Set `storage.metric_pressure_generations: 1` to allow one frozen generation.
   The resident target applies to all generations together. Merges that could change duplicate
-  precedence are deferred; disjoint time/series ranges retain overlap. This is opt-in.
-- **Metric chunks** use `storage.metric_series_chunks: true` to pack up to 32 adjacent
+  precedence are deferred. Disjoint time/series ranges retain overlap.
+- **Metric chunks** on durable backends pack up to 32 adjacent
   one-point series in a flush chunk and give longer series dedicated chunks. Point reads use exact
   index ranges and can decode neighboring rows. Upgrade readers before enabling shared chunks.
-- **Packed metric WAL** writes bounded blocks for returning singleton metrics with
-  `storage.metric_packed_wal: true`. It requires a standalone shared-series engine, fixed head
-  rotation, and an enabled WAL. The writer publishes a catalog capability before emitting a
-  packed record.
+- **Packed metric WAL** writes bounded blocks for returning singleton metrics on standalone
+  shared-series engines with two generations and an enabled WAL. The writer publishes a catalog
+  capability before emitting a packed record. Upgrade readers before opening these catalogs.
+  Old YAML and JSON configurations can still contain `metric_disk_series`, `metric_separate_series`,
+  `metric_series_chunks`, `metric_async_pressure_flush`, and `metric_packed_wal`.
+  Storage selects the effective behavior from backend capabilities and the catalog.
 - **Merge memory:** `storage.merge_memory_bytes` (→ `storage.WithMergeMemory`) caps what all
   concurrent merges together hold, and with it the size a merged part reaches before it is sealed.
   It is the write-side counterpart of `decode_memory_bytes`: on a backend that takes objects whole

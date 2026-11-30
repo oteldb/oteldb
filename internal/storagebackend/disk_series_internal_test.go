@@ -16,12 +16,10 @@ func TestMetricLayoutOptions(t *testing.T) {
 		name, data string
 		bytes      int64
 		cacheBytes int64
-		chunks     bool
 		err        string
 		parseError bool
 	}{
 		{name: "defaults", data: "{}"},
-		{name: "chunks", data: "backend: file\nmetric_series_chunks: true", chunks: true},
 		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB", bytes: 16 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
 		{name: "zero", data: "metric_resident_head_bytes: 0", err: "must be positive"},
@@ -48,16 +46,14 @@ func TestMetricLayoutOptions(t *testing.T) {
 			}
 			require.NoError(t, err)
 			opts := storeOptions(cfg, cacheSettings{MaxQuery: 123})
-			require.Equal(t, tc.chunks, opts.MetricSeriesChunks)
 			require.Equal(t, tc.bytes, opts.MetricResidentHeadBytes)
 			require.Equal(t, tc.cacheBytes, opts.MetricSeriesCacheBytes)
 			require.EqualValues(t, 123, opts.MaxQueryBytes)
 		})
 	}
 	var cfg Config
-	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_series_chunks":true,"metric_resident_head_bytes":"32 MiB","metric_series_cache_bytes":"64 MiB"}`), &cfg))
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_resident_head_bytes":"32 MiB","metric_series_cache_bytes":"64 MiB"}`), &cfg))
 	require.NoError(t, cfg.validate())
-	require.True(t, cfg.MetricSeriesChunks)
 	require.EqualValues(t, 32<<20, *cfg.MetricResidentHeadBytes)
 	require.EqualValues(t, 64<<20, *cfg.MetricSeriesCacheBytes)
 }

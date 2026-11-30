@@ -84,14 +84,9 @@ type Config struct {
 	BuildMemoryBytes *xbytes.Bytes `json:"build_memory_bytes" yaml:"build_memory_bytes"`
 	// MetricFlushMemoryBytes overrides the metric flush workspace target.
 	MetricFlushMemoryBytes *xbytes.Bytes `json:"metric_flush_memory_bytes" yaml:"metric_flush_memory_bytes"`
-	// MetricAsyncPressureFlush overlaps frozen metric builds with ingestion. Requires standalone disk indexing and WAL.
-	MetricAsyncPressureFlush bool `json:"metric_async_pressure_flush" yaml:"metric_async_pressure_flush"`
-	// MetricPressureGenerations permits two frozen generations within the resident target; zero keeps one.
+	// MetricPressureGenerations bounds frozen generations on standalone disk engines with overlapping
+	// flushes. Zero defaults to two.
 	MetricPressureGenerations int `json:"metric_pressure_generations" yaml:"metric_pressure_generations"`
-	// MetricSeriesChunks writes bounded metric chunks with sparse-series packing on flush.
-	MetricSeriesChunks bool `json:"metric_series_chunks" yaml:"metric_series_chunks"`
-	// MetricPackedWAL groups returning singleton metrics in bounded local WAL records. Opt-in.
-	MetricPackedWAL bool `json:"metric_packed_wal" yaml:"metric_packed_wal"`
 	// MetricResidentHeadBytes targets resident metric head memory in disk-index mode. Unset uses 128 MiB.
 	// One atomic batch may exceed this target; the next write applies pressure maintenance.
 	MetricResidentHeadBytes *xbytes.Bytes `json:"metric_resident_head_bytes" yaml:"metric_resident_head_bytes"`
@@ -206,9 +201,6 @@ func (cfg *Config) validate() error {
 	if cfg.MetricPressureGenerations < 0 || cfg.MetricPressureGenerations > 2 {
 		return errors.New("metric_pressure_generations must be zero, one or two")
 	}
-	if cfg.MetricPressureGenerations == 2 && !cfg.MetricAsyncPressureFlush {
-		return errors.New("metric_pressure_generations: 2 requires metric_async_pressure_flush")
-	}
 	if err := checkBytes(
 		optionalBytes("read_cache_bytes", cfg.ReadCacheBytes),
 		optionalBytes("decode_cache_bytes", cfg.DecodeCacheBytes),
@@ -232,24 +224,13 @@ func (cfg *Config) validate() error {
 		if cfg.MetricResidentHeadBytes != nil {
 			resident = *cfg.MetricResidentHeadBytes
 		}
-		if cfg.MetricPressureGenerations != 2 || *cfg.MetricHeadRotationBytes == 0 || *cfg.MetricHeadRotationBytes > resident/2 {
+		if cfg.MetricPressureGenerations == 1 || *cfg.MetricHeadRotationBytes == 0 || *cfg.MetricHeadRotationBytes > resident/2 {
 			return errors.New("metric_head_rotation_bytes requires two generations and a positive size at most half the resident limit")
 		}
 	}
 
 	if cfg.MetricSeriesCacheBytes != nil && *cfg.MetricSeriesCacheBytes == 0 {
 		return errors.New("metric_series_cache_bytes: must be positive")
-	}
-	if cfg.MetricAsyncPressureFlush {
-		if cfg.Backend == "" || cfg.Backend == "memory" {
-			return errors.New("metric_async_pressure_flush requires a file or s3 backend")
-		}
-		if cfg.ReadOnly || cfg.Cluster != nil && len(cfg.Cluster.Etcd) > 0 {
-			return errors.New("metric_async_pressure_flush requires a standalone writable engine")
-		}
-		if cfg.Backend != "file" && cfg.WALDir == "" && cfg.WALSync != "off" {
-			return errors.New("metric_async_pressure_flush requires a WAL directory or wal_sync: off")
-		}
 	}
 	return nil
 }

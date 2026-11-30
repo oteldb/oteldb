@@ -57,6 +57,9 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		storage.WithTracerProvider(m.TracerProvider()),
 		storage.WithMeterProvider(m.MeterProvider()),
 	}
+	if !cfg.ReadOnly {
+		opts = append(opts, storage.WithMetricIngestionDefaults())
+	}
 	switch cfg.Backend {
 	case "", "memory":
 		opts = append(opts,
@@ -141,10 +144,6 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		zap.Int64("build_memory_bytes", settings.BuildMemoryBytes),
 		zap.Int64("metric_flush_memory_bytes", settings.MetricFlushMemoryBytes),
 		zap.Bool("aggregate_stats", caches.AggregateStats),
-		zap.Bool("metric_async_pressure_flush", cfg.MetricAsyncPressureFlush),
-		zap.Int("metric_pressure_generations", settings.MetricPressureGenerations),
-		zap.Bool("metric_series_chunks", cfg.MetricSeriesChunks),
-		zap.Bool("metric_packed_wal", cfg.MetricPackedWAL),
 		zap.Int64("metric_resident_head_bytes", settings.MetricResidentHeadBytes),
 		zap.Int64("metric_head_rotation_bytes", settings.MetricHeadRotationBytes),
 		zap.Int64("metric_series_cache_bytes", settings.MetricSeriesCacheBytes),
@@ -186,17 +185,16 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	walSync, _ := walSyncMode(cfg.WALSync) // Open validates the mode before mapping options.
 	opts := storage.Options{
-		WALSync:                   walSync,
-		MetricPackedWAL:           cfg.MetricPackedWAL,
-		MaxQueryBytes:             caches.MaxQuery,
-		MetricSeriesChunks:        cfg.MetricSeriesChunks,
-		MetricAsyncPressureFlush:  cfg.MetricAsyncPressureFlush,
-		MetricPressureGenerations: cfg.MetricPressureGenerations,
+		WALSync:       walSync,
+		MaxQueryBytes: caches.MaxQuery,
+	}
+	if !cfg.ReadOnly {
+		opts.MetricPressureGenerations = cfg.MetricPressureGenerations
 	}
 	if cfg.MetricResidentHeadBytes != nil {
 		opts.MetricResidentHeadBytes = int64(*cfg.MetricResidentHeadBytes)
 	}
-	if cfg.MetricHeadRotationBytes != nil {
+	if cfg.MetricHeadRotationBytes != nil && !cfg.ReadOnly {
 		opts.MetricHeadRotationBytes = int64(*cfg.MetricHeadRotationBytes)
 	}
 	if cfg.BuildMemoryBytes != nil {
