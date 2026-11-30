@@ -38,7 +38,7 @@ func TestNativeParallelPartsHTTPReopen(t *testing.T) {
 	t.Cleanup(func() { require.NoError(t, mp.Shutdown(context.WithoutCancel(ctx))) })
 	open := func() *storage.Storage {
 		store, err := storage.Open(ctx, storage.Options{
-			MetricDiskSeries: true, MetricSeriesChunks: true, MetricResidentHeadBytes: 32 << 20,
+			MetricSeriesChunks: true, MetricResidentHeadBytes: 32 << 20,
 			MergeMemoryBytes: 128 << 20,
 		}, storage.WithBackend(files), storage.WithWALDir(filepath.Join(dir, "wal")),
 			storage.WithFlushInterval(-1), storage.WithFlushThresholdBytes(-1), storage.WithMeterProvider(mp),

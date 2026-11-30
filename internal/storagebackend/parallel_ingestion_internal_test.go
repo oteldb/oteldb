@@ -16,16 +16,16 @@ func TestMetricAsyncPressureFlushConfig(t *testing.T) {
 		err  string
 	}{
 		{name: "default"},
-		{name: "file", cfg: Config{Backend: "file", MetricDiskSeries: true, MetricAsyncPressureFlush: true}},
-		{name: "s3-wal", cfg: Config{Backend: "s3", WALDir: "wal", MetricDiskSeries: true, MetricAsyncPressureFlush: true}},
-		{name: "no-index", cfg: Config{Backend: "file", MetricAsyncPressureFlush: true}, err: "requires metric_disk_series"},
-		{name: "no-wal", cfg: Config{Backend: "s3", MetricDiskSeries: true, MetricAsyncPressureFlush: true}, err: "requires a WAL directory"},
+		{name: "file", cfg: Config{Backend: "file", MetricAsyncPressureFlush: true}},
+		{name: "s3-wal", cfg: Config{Backend: "s3", WALDir: "wal", MetricAsyncPressureFlush: true}},
+		{name: "memory", cfg: Config{Backend: "memory", MetricAsyncPressureFlush: true}, err: "requires a file or s3 backend"},
+		{name: "no-wal", cfg: Config{Backend: "s3", MetricAsyncPressureFlush: true}, err: "requires a WAL directory"},
 		{
-			name: "read-only", cfg: Config{Backend: "file", MetricDiskSeries: true, MetricAsyncPressureFlush: true, ReadOnly: true},
+			name: "read-only", cfg: Config{Backend: "file", MetricAsyncPressureFlush: true, ReadOnly: true},
 			err: "requires a standalone writable engine",
 		},
 		{name: "cluster", cfg: Config{
-			Backend: "file", MetricDiskSeries: true, MetricAsyncPressureFlush: true,
+			Backend: "file", MetricAsyncPressureFlush: true,
 			Cluster: &ClusterConfig{Etcd: []string{"localhost:2379"}},
 		}, err: "requires a standalone writable engine"},
 	} {
@@ -40,7 +40,7 @@ func TestMetricAsyncPressureFlushConfig(t *testing.T) {
 			require.Equal(t, tc.cfg.MetricAsyncPressureFlush, storeOptions(tc.cfg, cacheSettings{}).MetricAsyncPressureFlush)
 		})
 	}
-	const data = `{"backend":"file","metric_disk_series":true,"metric_async_pressure_flush":true}`
+	const data = `{"backend":"file","metric_async_pressure_flush":true}`
 	var jsonConfig, yamlConfig Config
 	require.NoError(t, json.Unmarshal([]byte(data), &jsonConfig))
 	require.NoError(t, yaml.Unmarshal([]byte(data), &yamlConfig))

@@ -81,16 +81,12 @@ type Config struct {
 	BuildMemoryBytes *xbytes.Bytes `json:"build_memory_bytes" yaml:"build_memory_bytes"`
 	// MetricFlushMemoryBytes overrides the metric flush workspace target.
 	MetricFlushMemoryBytes *xbytes.Bytes `json:"metric_flush_memory_bytes" yaml:"metric_flush_memory_bytes"`
-	// MetricDiskSeries keeps historical metric identities and postings in immutable parts. Opt-in.
-	MetricDiskSeries bool `json:"metric_disk_series" yaml:"metric_disk_series"`
 	// MetricAsyncPressureFlush overlaps frozen metric builds with ingestion. Requires standalone disk indexing and WAL.
 	MetricAsyncPressureFlush bool `json:"metric_async_pressure_flush" yaml:"metric_async_pressure_flush"`
 	// MetricPressureGenerations permits two frozen generations within the resident target; zero keeps one.
 	MetricPressureGenerations int `json:"metric_pressure_generations" yaml:"metric_pressure_generations"`
 	// MetricSeriesChunks writes independent metric chunks and enables compatible encoded merges. Opt-in.
 	MetricSeriesChunks bool `json:"metric_series_chunks" yaml:"metric_series_chunks"`
-	// MetricSeparateSeries keeps descriptors and postings in shared immutable runs on a fresh standalone store.
-	MetricSeparateSeries bool `json:"metric_separate_series" yaml:"metric_separate_series"`
 	// MetricResidentHeadBytes targets resident metric head memory in disk-index mode. Unset uses 128 MiB.
 	// One atomic batch may exceed this target; the next write applies pressure maintenance.
 	MetricResidentHeadBytes *xbytes.Bytes `json:"metric_resident_head_bytes" yaml:"metric_resident_head_bytes"`
@@ -184,10 +180,6 @@ type S3Config struct {
 // names, decode_memory_bytes most sharply: losing it removes the ceiling that keeps query
 // concurrency from driving the heap past GOMEMLIMIT.
 func (cfg *Config) validate() error {
-	if cfg.MetricSeparateSeries && (!cfg.MetricDiskSeries || !cfg.MetricSeriesChunks ||
-		cfg.Cluster != nil && len(cfg.Cluster.Etcd) > 0) {
-		return errors.New("metric_separate_series requires standalone metric_disk_series and metric_series_chunks")
-	}
 	if cfg.MetricPressureGenerations < 0 || cfg.MetricPressureGenerations > 2 {
 		return errors.New("metric_pressure_generations must be zero, one or two")
 	}
@@ -225,12 +217,9 @@ func (cfg *Config) validate() error {
 	if cfg.MetricSeriesCacheBytes != nil && *cfg.MetricSeriesCacheBytes == 0 {
 		return errors.New("metric_series_cache_bytes: must be positive")
 	}
-	if cfg.MetricDiskSeries && (cfg.Backend == "" || cfg.Backend == "memory") {
-		return errors.New("metric_disk_series requires a file or s3 backend")
-	}
 	if cfg.MetricAsyncPressureFlush {
-		if !cfg.MetricDiskSeries {
-			return errors.New("metric_async_pressure_flush requires metric_disk_series")
+		if cfg.Backend == "" || cfg.Backend == "memory" {
+			return errors.New("metric_async_pressure_flush requires a file or s3 backend")
 		}
 		if cfg.ReadOnly || cfg.Cluster != nil && len(cfg.Cluster.Etcd) > 0 {
 			return errors.New("metric_async_pressure_flush requires a standalone writable engine")

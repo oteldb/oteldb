@@ -140,11 +140,9 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		zap.Int64("build_memory_bytes", settings.BuildMemoryBytes),
 		zap.Int64("metric_flush_memory_bytes", settings.MetricFlushMemoryBytes),
 		zap.Bool("aggregate_stats", caches.AggregateStats),
-		zap.Bool("metric_disk_series", cfg.MetricDiskSeries),
 		zap.Bool("metric_async_pressure_flush", cfg.MetricAsyncPressureFlush),
 		zap.Int("metric_pressure_generations", settings.MetricPressureGenerations),
 		zap.Bool("metric_series_chunks", cfg.MetricSeriesChunks),
-		zap.Bool("metric_separate_series", cfg.MetricSeparateSeries),
 		zap.Int64("metric_resident_head_bytes", settings.MetricResidentHeadBytes),
 		zap.Int64("metric_head_rotation_bytes", settings.MetricHeadRotationBytes),
 		zap.Int64("metric_series_cache_bytes", settings.MetricSeriesCacheBytes),
@@ -185,9 +183,8 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 
 func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	opts := storage.Options{
-		MaxQueryBytes: caches.MaxQuery, MetricDiskSeries: cfg.MetricDiskSeries,
+		MaxQueryBytes:             caches.MaxQuery,
 		MetricSeriesChunks:        cfg.MetricSeriesChunks,
-		MetricSeparateSeries:      cfg.MetricSeparateSeries,
 		MetricAsyncPressureFlush:  cfg.MetricAsyncPressureFlush,
 		MetricPressureGenerations: cfg.MetricPressureGenerations,
 	}

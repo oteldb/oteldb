@@ -41,7 +41,7 @@ func TestPressureGenerationOptions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			cfg := Config{
-				Backend: "file", MetricDiskSeries: true,
+				Backend:                  "file",
 				MetricAsyncPressureFlush: tc.async, MetricPressureGenerations: tc.generations,
 			}
 			if !tc.valid {
@@ -53,33 +53,7 @@ func TestPressureGenerationOptions(t *testing.T) {
 		})
 	}
 	var cfg Config
-	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_disk_series":true,"metric_async_pressure_flush":true,"metric_pressure_generations":2}`), &cfg))
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_async_pressure_flush":true,"metric_pressure_generations":2}`), &cfg))
 	require.NoError(t, cfg.validate())
 	require.Equal(t, 2, cfg.MetricPressureGenerations)
-}
-
-func TestSeparateSeriesOptions(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name         string
-		disk, chunks bool
-	}{
-		{name: "supported", disk: true, chunks: true},
-		{name: "requires disk index", chunks: true},
-		{name: "requires chunks", disk: true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			cfg := Config{
-				Backend: "file", MetricSeparateSeries: true,
-				MetricDiskSeries: tc.disk, MetricSeriesChunks: tc.chunks,
-			}
-			if !tc.disk || !tc.chunks {
-				require.ErrorContains(t, cfg.validate(), "metric_separate_series requires")
-				return
-			}
-			require.NoError(t, cfg.validate())
-			require.True(t, storeOptions(cfg, cacheSettings{}).MetricSeparateSeries)
-		})
-	}
 }

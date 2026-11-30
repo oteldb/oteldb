@@ -143,19 +143,19 @@ func checkMergeBudgetObjects(t *testing.T, files *backendfile.File, budget int64
 	t.Helper()
 	keys, err := files.List(t.Context(), "default/metrics/")
 	require.NoError(t, err)
-	var identities int
+	var descriptors int
 	var largest int64
 	for _, key := range keys {
-		if !strings.HasSuffix(key, "/identity") {
+		if !strings.HasSuffix(key, "/identity") && !strings.HasSuffix(key, "/series-index") {
 			continue
 		}
 		size, err := files.Size(t.Context(), key)
 		require.NoError(t, err)
 		require.Positive(t, size)
-		require.LessOrEqual(t, size, budget, "an encoded identity object must fit within the build allowance")
+		require.LessOrEqual(t, size, budget, "an encoded descriptor object must fit within the build allowance")
 		largest = max(largest, size)
-		identities++
+		descriptors++
 	}
-	require.Positive(t, identities)
-	t.Logf("identity objects=%d largest=%d build_budget=%d", identities, largest, budget)
+	require.Positive(t, descriptors)
+	t.Logf("descriptor objects=%d largest=%d build_budget=%d", descriptors, largest, budget)
 }
