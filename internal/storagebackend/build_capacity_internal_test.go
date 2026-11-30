@@ -27,23 +27,19 @@ func TestBuildCapacityOptions(t *testing.T) {
 func TestPressureGenerationOptions(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		name         string
-		generations  int
-		async, valid bool
+		name        string
+		generations int
+		valid       bool
 	}{
 		{name: "default", valid: true},
 		{name: "one", generations: 1, valid: true},
-		{name: "two", generations: 2, async: true, valid: true},
-		{name: "requires pipeline", generations: 2},
+		{name: "two", generations: 2, valid: true},
 		{name: "negative", generations: -1},
-		{name: "too many", generations: 3, async: true},
+		{name: "too many", generations: 3},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := Config{
-				Backend:                  "file",
-				MetricAsyncPressureFlush: tc.async, MetricPressureGenerations: tc.generations,
-			}
+			cfg := Config{Backend: "file", MetricPressureGenerations: tc.generations}
 			if !tc.valid {
 				require.Error(t, cfg.validate())
 				return
@@ -53,7 +49,7 @@ func TestPressureGenerationOptions(t *testing.T) {
 		})
 	}
 	var cfg Config
-	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_async_pressure_flush":true,"metric_pressure_generations":2}`), &cfg))
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_pressure_generations":2}`), &cfg))
 	require.NoError(t, cfg.validate())
 	require.Equal(t, 2, cfg.MetricPressureGenerations)
 }
