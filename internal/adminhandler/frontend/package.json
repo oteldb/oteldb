@@ -17,24 +17,24 @@
   "dependencies": {
     "@gravity-ui/charts": "^2.1.0",
     "@gravity-ui/icons": "^2.24.0",
-    "@gravity-ui/navigation": "8.0.3",
+    "@gravity-ui/navigation": "8.0.4",
     "@gravity-ui/uikit": "8.2.0",
     "@hello-pangea/dnd": "18.0.1",
     "@tanstack/react-query": "^5.108.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.6",
+    "react-router-dom": "^7.18.7",
     "react-virtualized-auto-sizer": "1.0.26",
     "react-window": "1.8.11"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.8",
-    "@types/node": "^26.0.0",
-    "@types/react": "^19.3.0",
+    "@biomejs/biome": "^2.6.9",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "orval": "8.49.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }
