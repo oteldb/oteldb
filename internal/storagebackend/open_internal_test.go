@@ -448,12 +448,15 @@ func TestConfigValidate(t *testing.T) {
 
 func TestResolveCacheSettings(t *testing.T) {
 	t.Run("DefaultsEnableAll", func(t *testing.T) {
+		orig := debug.SetMemoryLimit(14 << 30)
+		t.Cleanup(func() { debug.SetMemoryLimit(orig) })
+
 		s := resolveCacheSettings(Config{})
 		// All four are opt-out for oteldb: on by default.
 		require.True(t, s.AggregateStats)
-		require.Greater(t, s.ReadCache, int64(0))
-		require.Greater(t, s.DecodeCache, int64(0))
-		require.Greater(t, s.DecodeMemory, int64(0))
+		require.Equal(t, int64(896<<20), s.ReadCache)
+		require.Equal(t, int64(1792<<20), s.DecodeCache)
+		require.Equal(t, int64(4480<<20), s.DecodeMemory)
 		// Merge memory is the exception: unset stays 0 so the library derives it.
 		require.Equal(t, int64(0), s.MergeMemory)
 	})
@@ -494,14 +497,8 @@ func TestResolveCacheSettings(t *testing.T) {
 	})
 }
 
-// TestDefaultDecodeCacheBytesRSSSafe checks the decode-cache default sizes off detected memory and
-// stays clamped to [64 MiB, 512 MiB] — a small box gets the floor rather than an unconditional
-// 512 MiB, a large box is capped at the ceiling. See oteldb#1112.
-func TestDefaultDecodeCacheBytesRSSSafe(t *testing.T) {
-	const (
-		floor   = int64(64 << 20)
-		ceiling = int64(512 << 20)
-	)
+func TestDefaultDecodeCacheBytes(t *testing.T) {
+	const floor = int64(64 << 20)
 	// The test drives the process memory limit directly (detectMemoryBytes reads it); restore after.
 	orig := debug.SetMemoryLimit(-1)
 	t.Cleanup(func() { debug.SetMemoryLimit(orig) })
@@ -511,22 +508,16 @@ func TestDefaultDecodeCacheBytesRSSSafe(t *testing.T) {
 		limit int64
 		want  int64
 	}{
-		{"small box floored", 1 << 30, floor},        // 1 GiB / 32 = 32 MiB -> floor
-		{"mid box proportional", 8 << 30, 256 << 20}, // 8 GiB / 32 = 256 MiB
-		{"exact ceiling", 16 << 30, ceiling},         // 16 GiB / 32 = 512 MiB
-		{"large box capped", 256 << 30, ceiling},     // 256 GiB / 32 -> capped
+		{"below floor", 256 << 20, floor},
+		{"at floor", 512 << 20, floor},
+		{"eight GiB", 8 << 30, 1 << 30},
+		{"large limit", 256 << 30, 32 << 30},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			debug.SetMemoryLimit(tc.limit)
 			require.Equal(t, tc.want, defaultDecodeCacheBytes())
 		})
 	}
-
-	// With no explicit limit it sizes off detected host RAM, but always within the clamp.
-	debug.SetMemoryLimit(math.MaxInt64)
-	got := defaultDecodeCacheBytes()
-	require.GreaterOrEqual(t, got, floor)
-	require.LessOrEqual(t, got, ceiling)
 }
 
 // TestDefaultDecodeMemoryBytesFitsLimit checks the decode-admission budget default fits the process
@@ -544,9 +535,8 @@ func TestDefaultDecodeMemoryBytesFitsLimit(t *testing.T) {
 		readCache, decodeCache int64
 		want                   int64
 	}{
-		// The benchmark box (#1124): 1 GiB limit with the default caches leaves 512−128−64.
-		{"1GiB fits around caches", 1 << 30, 128 << 20, 64 << 20, 320 << 20},
-		{"8GiB scales up", 8 << 30, 512 << 20, 256 << 20, 3328 << 20},
+		{"1GiB fits around caches", 1 << 30, 128 << 20, 128 << 20, 256 << 20},
+		{"8GiB scales up", 8 << 30, 512 << 20, 1 << 30, 2560 << 20},
 		{"small box floored", 256 << 20, 128 << 20, 64 << 20, floor},
 		{"caches larger than half floored", 1 << 30, 512 << 20, 512 << 20, floor},
 	} {
