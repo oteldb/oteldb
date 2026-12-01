@@ -72,6 +72,11 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 		return iterators.Empty[logqlmetric.Step](), nil
 	}
 	numSteps := int((endNs-startNs)/stepNs) + 1
+	if n.op == bytesSampling && len(n.by) == 0 {
+		if it, used, err := n.tryByteVolume(ctx, startNs, endNs, stepNs, windowNs, numSteps); used {
+			return it, err
+		}
+	}
 
 	// Fetch the trailing window too, so a record before Start still feeds step 0. Project only the
 	// columns the bucketing reads — severity (the level group key) and, for bytes sampling, the body
