@@ -108,6 +108,8 @@ func TestBucketedSamplingMatchesGeneric(t *testing.T) {
 		{`sum(count_over_time({service_name="api"}[1m]))`, true},
 		{`sum(rate({service_name="api"}[2m]))`, true},
 		{`sum by (level) (bytes_over_time({service_name="api"}[1m]))`, true},
+		{`sum(bytes_over_time({service_name="api"}[1m]))`, true},
+		{`sum(bytes_rate({service_name="api"}[1m]))`, true},
 		{`sum by (detected_level) (count_over_time({service_name="api"}[90s]))`, true},
 		// Selectors NOT fully pushed to the fetch (per-row label, regex, absent): the offload must
 		// fall back to the filtering path, not skip the selector and over-count.
