@@ -43,6 +43,9 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // GET /api/v1/cluster/nodes
 func (s *Server) handleGetClusterNodesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/cluster/nodes"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -122,6 +125,7 @@ func (s *Server) handleGetClusterNodesRequest(args [0]string, argsEscaped bool, 
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -181,6 +185,9 @@ func (s *Server) handleGetClusterNodesRequest(args [0]string, argsEscaped bool, 
 //
 // GET /api/v1/cluster/storage
 func (s *Server) handleGetClusterStorageRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/cluster/storage"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -260,6 +267,7 @@ func (s *Server) handleGetClusterStorageRequest(args [0]string, argsEscaped bool
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -319,6 +327,9 @@ func (s *Server) handleGetClusterStorageRequest(args [0]string, argsEscaped bool
 //
 // GET /api/v1/storage/efficiency
 func (s *Server) handleGetEfficiencyRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/storage/efficiency"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -421,7 +432,8 @@ func (s *Server) handleGetEfficiencyRequest(args [0]string, argsEscaped bool, w 
 					In:   "query",
 				}: params.Parts,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -477,6 +489,9 @@ func (s *Server) handleGetEfficiencyRequest(args [0]string, argsEscaped bool, w 
 //
 // GET /api/v1/health
 func (s *Server) handleGetHealthRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/health"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -575,7 +590,8 @@ func (s *Server) handleGetHealthRequest(args [0]string, argsEscaped bool, w http
 					In:   "query",
 				}: params.Node,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -631,6 +647,9 @@ func (s *Server) handleGetHealthRequest(args [0]string, argsEscaped bool, w http
 //
 // GET /api/v1/info
 func (s *Server) handleGetInfoRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/info"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -710,6 +729,7 @@ func (s *Server) handleGetInfoRequest(args [0]string, argsEscaped bool, w http.R
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -766,6 +786,9 @@ func (s *Server) handleGetInfoRequest(args [0]string, argsEscaped bool, w http.R
 //
 // GET /api/v1/runtime
 func (s *Server) handleGetRuntimeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/runtime"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -864,7 +887,8 @@ func (s *Server) handleGetRuntimeRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.Node,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -921,6 +945,9 @@ func (s *Server) handleGetRuntimeRequest(args [0]string, argsEscaped bool, w htt
 //
 // GET /api/v1/storage
 func (s *Server) handleGetStorageRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/storage"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1019,7 +1046,8 @@ func (s *Server) handleGetStorageRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.Node,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1079,6 +1107,9 @@ func (s *Server) handleGetStorageRequest(args [0]string, argsEscaped bool, w htt
 //
 // GET /api/v1/storage/stream-costs
 func (s *Server) handleGetStreamCostsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/storage/stream-costs"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1197,7 +1228,8 @@ func (s *Server) handleGetStreamCostsRequest(args [0]string, argsEscaped bool, w
 					In:   "query",
 				}: params.TopN,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1253,6 +1285,9 @@ func (s *Server) handleGetStreamCostsRequest(args [0]string, argsEscaped bool, w
 //
 // POST /api/v1/actions/{action}
 func (s *Server) handleRunActionRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/api/v1/actions/{action}"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1355,7 +1390,8 @@ func (s *Server) handleRunActionRequest(args [1]string, argsEscaped bool, w http
 					In:   "path",
 				}: params.Action,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (

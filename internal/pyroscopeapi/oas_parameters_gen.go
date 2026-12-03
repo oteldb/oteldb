@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/ogen-go/ogen/conv"
+	ht "github.com/ogen-go/ogen/http"
 	"github.com/ogen-go/ogen/middleware"
 	"github.com/ogen-go/ogen/ogenerrors"
 	"github.com/ogen-go/ogen/uri"
@@ -888,6 +889,8 @@ type RenderParams struct {
 	MaxNodes OptInt        `json:",omitempty,omitzero"`
 	// Response format.
 	Format RenderFormat
+	// Auto-generated parameter for the Accept header.
+	Accept ht.AcceptHeader
 }
 
 func unpackRenderParams(packed middleware.Parameters) (params RenderParams) {
@@ -952,11 +955,21 @@ func unpackRenderParams(packed middleware.Parameters) (params RenderParams) {
 		}
 		params.Format = packed[key].(RenderFormat)
 	}
+	{
+		key := middleware.ParameterKey{
+			Name: "Accept",
+			In:   "header",
+		}
+		if v, ok := packed[key]; ok {
+			params.Accept = v.(ht.AcceptHeader)
+		}
+	}
 	return params
 }
 
 func decodeRenderParams(args [0]string, argsEscaped bool, r *http.Request) (params RenderParams, _ error) {
 	q := uri.NewQueryDecoder(r.URL.Query())
+	h := uri.NewHeaderDecoder(r.Header)
 	// Decode query: from.
 	if err := func() error {
 		cfg := uri.QueryParameterDecodingConfig{
@@ -1265,6 +1278,27 @@ func decodeRenderParams(args [0]string, argsEscaped bool, r *http.Request) (para
 		return params, &ogenerrors.DecodeParamError{
 			Name: "format",
 			In:   "query",
+			Err:  err,
+		}
+	}
+	// Decode header: Accept.
+	if err := func() error {
+		cfg := uri.HeaderParameterDecodingConfig{
+			Name:    "Accept",
+			Explode: false,
+		}
+		if err := h.HasParam(cfg); err == nil {
+			if err := h.DecodeParam(cfg, func(d uri.Decoder) error {
+				return params.Accept.DecodeURI(d)
+			}); err != nil {
+				return err
+			}
+		}
+		return nil
+	}(); err != nil {
+		return params, &ogenerrors.DecodeParamError{
+			Name: "Accept",
+			In:   "header",
 			Err:  err,
 		}
 	}
