@@ -57,6 +57,7 @@ func setupDBWithOptimizers(
 	querier logstorage.Querier,
 	engineQuerier logqlengine.Querier,
 	optimizers []logqlengine.Optimizer,
+	apiOptions ...lokihandler.LokiAPIOptions,
 ) *lokiapi.Client {
 	engine, err := logqlengine.NewEngine(engineQuerier, logqlengine.Options{
 		ParseOptions:   logql.ParseOptions{AllowDots: true},
@@ -65,7 +66,11 @@ func setupDBWithOptimizers(
 	})
 	require.NoError(t, err)
 
-	api := lokihandler.NewLokiAPI(querier, engine, lokihandler.LokiAPIOptions{})
+	var apiOpts lokihandler.LokiAPIOptions
+	if len(apiOptions) != 0 {
+		apiOpts = apiOptions[0]
+	}
+	api := lokihandler.NewLokiAPI(querier, engine, apiOpts)
 	lokih, err := lokiapi.NewServer(api,
 		lokiapi.WithTracerProvider(provider),
 	)

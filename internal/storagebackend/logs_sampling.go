@@ -32,7 +32,8 @@ const (
 // set per record — the win for `sum by (level) (count_over_time(...))` style queries.
 //
 // It is installed by [LogQLOptimizer] only for offload-safe shapes (see optimizeSampling): a bare
-// storage selector, count/bytes sampling, and grouping limited to severity-derived labels (or none).
+// storage selector and count/bytes sampling. Counts grouped by stream labels use owner aggregates
+// when the selector and grouping can both be resolved from stream identities.
 type bucketSamplingNode struct {
 	// inner is the generic engine sampling node; it provides the streaming EvalSample fallback and
 	// Traverse, used whenever the bucketed path is not taken.
@@ -72,6 +73,12 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 		return iterators.Empty[logqlmetric.Step](), nil
 	}
 	numSteps := int((endNs-startNs)/stepNs) + 1
+	if !levelGrouping(n.by) {
+		if it, used, err := n.tryStreamCounts(ctx, startNs, endNs, stepNs, windowNs, numSteps); used {
+			return it, err
+		}
+		return n.streamingFallback(ctx, params, window)
+	}
 	if n.op == bytesSampling && len(n.by) == 0 {
 		if it, used, err := n.tryByteVolume(ctx, startNs, endNs, stepNs, windowNs, numSteps); used {
 			return it, err
@@ -236,6 +243,16 @@ func levelValue(severity []int64, text [][]byte, i int) string {
 	}
 
 	return logqlabels.Level(number, raw)
+}
+
+// levelGrouping reports whether every grouping label can be extracted from severity.
+func levelGrouping(by []logql.Label) bool {
+	for _, label := range by {
+		if !isLevelLabel(label) {
+			return false
+		}
+	}
+	return true
 }
 
 // isLevelLabel reports whether a grouping label is one of the severity-derived labels the bucketed
