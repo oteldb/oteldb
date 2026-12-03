@@ -582,3 +582,24 @@ func TestCacheOptions(t *testing.T) {
 		require.False(t, o.AggregateStats, "AggregateStats stays the library default when disabled")
 	})
 }
+
+func TestMergeConcurrencyConfig(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		cfg  Config
+		want int
+	}{
+		{name: "default"},
+		{name: "two background merges", cfg: Config{MergeConcurrency: 2}, want: 2},
+		{name: "read-only", cfg: Config{ReadOnly: true, MergeConcurrency: 2}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			require.NoError(t, tc.cfg.validate())
+			require.Equal(t, tc.want, storeOptions(tc.cfg, cacheSettings{}).MergeConcurrency)
+		})
+	}
+	cfg := Config{MergeConcurrency: -1}
+	require.ErrorContains(t, cfg.validate(), "merge_concurrency")
+}

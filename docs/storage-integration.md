@@ -340,6 +340,9 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   a merge buffers its output part encoded in RAM, so free space alone cannot bound it. Unlike the
   caches oteldb adds no default — unset passes 0 through and the library derives a share of
   `GOMEMLIMIT`; negative is unbounded.
+- **Merge concurrency:** `storage.merge_concurrency` caps simultaneous background compactions.
+  A lower cap increases the initial workspace per merge within the same shared pool. Zero uses
+  the storage default. Flush and WAL sync retain their own scheduling limits.
 - **Build overlap:** `storage.build_memory_bytes` independently overrides shared flush/merge
   admission capacity. `storage.metric_flush_memory_bytes` overrides the metric flush workspace
   target. Unset values retain the library defaults derived from `merge_memory_bytes`; raising

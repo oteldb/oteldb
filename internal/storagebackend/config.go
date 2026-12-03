@@ -80,6 +80,8 @@ type Config struct {
 	// Unlike the caches this is a pass-through: oteldb adds no default of its own, because the
 	// library already derives one from the same memory limit oteldb would read.
 	MergeMemoryBytes *xbytes.Bytes `json:"merge_memory_bytes" yaml:"merge_memory_bytes"`
+	// MergeConcurrency limits background compaction across engines. Zero uses the storage default.
+	MergeConcurrency int `json:"merge_concurrency" yaml:"merge_concurrency"`
 	// BuildMemoryBytes overrides total build admission without enlarging merge or flush jobs.
 	BuildMemoryBytes *xbytes.Bytes `json:"build_memory_bytes" yaml:"build_memory_bytes"`
 	// MetricFlushMemoryBytes overrides the metric flush workspace target.
@@ -197,6 +199,9 @@ func walSyncMode(value string) (storage.WALSyncMode, bool) {
 func (cfg *Config) validate() error {
 	if _, ok := walSyncMode(cfg.WALSync); !ok {
 		return errors.Errorf("wal_sync: expected none, always, interval, or off, got %q", cfg.WALSync)
+	}
+	if cfg.MergeConcurrency < 0 {
+		return errors.New("merge_concurrency must not be negative")
 	}
 	if cfg.MetricPressureGenerations < 0 || cfg.MetricPressureGenerations > 2 {
 		return errors.New("metric_pressure_generations must be zero, one or two")
