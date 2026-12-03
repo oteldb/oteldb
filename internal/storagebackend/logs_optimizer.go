@@ -58,8 +58,8 @@ func (o *LogQLOptimizer) Optimize(_ context.Context, q logqlengine.Query) (logql
 // optimizeSampling rewrites `sum [by (<level labels>)] (count_over_time|bytes_over_time(<bare
 // selector>[w]))` to push the per-(step, level) bucketing into the columnar scan via
 // [bucketSamplingNode]. Summing per-line count/bytes grouped by the outer labels equals summing the
-// raw samples under those labels, so the offload is exact for `sum`; it is gated to severity-derived
-// grouping (or none) because that is what the bucketed node can extract without a full label set.
+// raw samples under those labels, so the offload is exact for `sum`. Severity-derived groups use
+// columnar bucketing. Stream-only count groups can use the owner's per-stream aggregates.
 func (o *LogQLOptimizer) optimizeSampling(n logqlengine.MetricNode) logqlengine.MetricNode {
 	switch n := n.(type) {
 	case *logqlengine.VectorAggregation:
@@ -93,7 +93,7 @@ func (o *LogQLOptimizer) offloadRangeAggregation(rn *logqlengine.RangeAggregatio
 		return
 	}
 	op, ok := samplingOpFor(rn.Expr)
-	if !ok {
+	if !ok || (op != countSampling && !levelGrouping(by)) {
 		return
 	}
 	sn, ok := rn.Input.(*logqlengine.SamplingNode)
@@ -124,19 +124,13 @@ func storageNode(n logqlengine.PipelineNode) *logStreamNode {
 	return nil
 }
 
-// sumGroupingLabels returns the grouping labels of a `sum [by (...)]` when the bucketed path can
-// honor them: no grouping (sum over all), or a `by(...)` over only severity-derived labels.
+// sumGroupingLabels returns the explicit grouping labels of a `sum [by (...)]`.
 func sumGroupingLabels(g *logql.Grouping) ([]logql.Label, bool) {
 	if g == nil {
 		return nil, true
 	}
 	if g.Without || len(g.Labels) == 0 {
 		return nil, false
-	}
-	for _, l := range g.Labels {
-		if !isLevelLabel(l) {
-			return nil, false
-		}
 	}
 	return g.Labels, true
 }
