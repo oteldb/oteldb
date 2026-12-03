@@ -99,6 +99,16 @@ func TestNativeDiskSeriesFileHTTPReopen(t *testing.T) {
 		labels, err := client.GetLabels(ctx, promapi.GetLabelsParams{Match: []string{selector}, Start: start, End: finish})
 		require.NoError(t, err)
 		require.ElementsMatch(t, []string{"__name__", "cpu", "instance", "job", "mode"}, []string(labels.Data))
+		limitedModes, err := client.GetLabelValues(ctx, promapi.GetLabelValuesParams{
+			Label: "mode", Start: start, End: finish, Limit: promapi.NewOptInt(1),
+		})
+		require.NoError(t, err)
+		require.Equal(t, []string{"idle"}, []string(limitedModes.Data))
+		limitedNames, err := client.GetLabels(ctx, promapi.GetLabelsParams{
+			Start: start, End: finish, Limit: promapi.NewOptInt(2),
+		})
+		require.NoError(t, err)
+		require.Equal(t, []string{"__name__", "cpu"}, []string(limitedNames.Data))
 		cardinality := backend.Store().Cardinality("default", signal.Metric, 5)
 		require.Equal(t, "resident_head", cardinality.IndexScope, "the config flag must reach the engine")
 		require.True(t, cardinality.TotalSeriesComplete)

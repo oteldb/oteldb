@@ -19,16 +19,10 @@ import (
 // no ring-side equivalent (there is no cluster-wide "which tenants exist" enumeration), so an empty
 // tenant list reads the default tenant rather than every tenant.
 func (s *Source) Fetcher(tenants ...signal.TenantID) fetch.Fetcher {
-	return seriesListerFetcher{
+	return metricListerFetcher{
 		Fetcher: fetch.Merge(s.shardFetchers(signal.Metric, tenants)...),
-		list: func(ctx context.Context, r fetch.Request) ([]signal.Series, error) {
-			series, err := s.MetricSeries(ctx, tenantOf(tenants), r.Matchers, r.Start, r.End)
-			if err != nil {
-				return nil, err
-			}
-
-			return fetch.SortSeries(series), nil
-		},
+		source:  s,
+		tenant:  tenantOf(tenants),
 	}
 }
 
@@ -87,20 +81,30 @@ func (f scopedFetcher) Fetch(ctx context.Context, r fetch.Request) (fetch.Iterat
 	return f.inner.Fetch(ctx, r)
 }
 
-// seriesListerFetcher adds the [fetch.SeriesLister] capability to a shard fan-out.
-//
-// The merge underneath cannot carry it: a multi-child merge answers enumeration by draining every
-// child, which for the label endpoints means decoding every sample of every matching series to keep
-// the identities. Enumeration has its own RPC, and shards partition a tenant's series, so the
-// gather is exact — this routes to it.
-type seriesListerFetcher struct {
+// metricListerFetcher routes identity and label metadata to their own RPCs.
+type metricListerFetcher struct {
 	fetch.Fetcher
-
-	list func(context.Context, fetch.Request) ([]signal.Series, error)
+	source *Source
+	tenant signal.TenantID
 }
 
-func (f seriesListerFetcher) Series(ctx context.Context, r fetch.Request) ([]signal.Series, error) {
-	return f.list(ctx, r)
+func (f metricListerFetcher) Series(ctx context.Context, r fetch.Request) ([]signal.Series, error) {
+	out, err := f.source.MetricSeries(ctx, f.tenant, r.Matchers, r.Start, r.End)
+	if err != nil {
+		return nil, err
+	}
+	return fetch.SortSeries(out), nil
+}
+
+func (f metricListerFetcher) LabelNames(ctx context.Context, r fetch.Request) ([]string, error) {
+	return f.source.metricLabels(ctx, f.tenant, r, nil)
+}
+
+func (f metricListerFetcher) LabelValues(ctx context.Context, r fetch.Request, name []byte) ([]string, error) {
+	if len(name) == 0 {
+		return nil, nil
+	}
+	return f.source.metricLabels(ctx, f.tenant, r, name)
 }
 
 // concat runs each shard in order and concatenates their batches. Unlike [fetch.Merge] it does not

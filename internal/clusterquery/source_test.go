@@ -64,8 +64,9 @@ type fakeNode struct {
 
 	mu sync.Mutex
 	// keySignals records the signal of every key enumeration the node served.
-	keySignals  []signal.Signal
-	sideWindows [][2]int64
+	keySignals    []signal.Signal
+	sideWindows   [][2]int64
+	labelRequests []cluster.LabelsRequest
 }
 
 func startNode(t *testing.T, endpoint, id string, held map[string][]string) *fakeNode {
@@ -77,6 +78,21 @@ func startNode(t *testing.T, endpoint, id string, held map[string][]string) *fak
 	mux.Handle(cluster.ReadPath, cluster.NewReadHandler(n.requestFetch))
 	mux.Handle(cluster.SeriesPath, cluster.SeriesHandler(n.series))
 	mux.Handle(cluster.KeysPath, cluster.KeysHandler(n.keyList))
+	mux.Handle(cluster.LabelsPath, cluster.LabelsHandler(func(_ context.Context, req cluster.LabelsRequest) ([]string, error) {
+		n.mu.Lock()
+		n.labelRequests = append(n.labelRequests, req)
+		n.mu.Unlock()
+		vals, ok := n.held[req.Tenant]
+		if !ok {
+			return nil, cluster.ErrShardAbsent
+		}
+		if len(req.Name) == 0 {
+			vals = []string{"__kind__", "__name__", "route", "zone"}
+		}
+		out := slices.Clone(vals)
+		slices.Sort(out)
+		return fetch.LimitLabels(slices.Compact(out), req.Limit), nil
+	}))
 	mux.Handle(cluster.SidePath, cluster.SideHandler(func(_ context.Context, tenant string, start, end int64) (map[string][]byte, error) {
 		if _, err := n.streams(tenant); err != nil {
 			return nil, err
