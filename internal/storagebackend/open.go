@@ -141,6 +141,7 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		zap.Int64("decode_cache_bytes", caches.DecodeCache),
 		zap.Int64("decode_memory_bytes", caches.DecodeMemory),
 		zap.Int64("merge_memory_bytes", caches.MergeMemory),
+		zap.Int("merge_concurrency", settings.MergeConcurrency),
 		zap.Int64("build_memory_bytes", settings.BuildMemoryBytes),
 		zap.Int64("metric_flush_memory_bytes", settings.MetricFlushMemoryBytes),
 		zap.Bool("aggregate_stats", caches.AggregateStats),
@@ -190,6 +191,7 @@ func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	}
 	if !cfg.ReadOnly {
 		opts.MetricPressureGenerations = cfg.MetricPressureGenerations
+		opts.MergeConcurrency = cfg.MergeConcurrency
 	}
 	if cfg.MetricResidentHeadBytes != nil {
 		opts.MetricResidentHeadBytes = int64(*cfg.MetricResidentHeadBytes)
