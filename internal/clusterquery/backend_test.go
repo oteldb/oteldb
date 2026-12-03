@@ -3,6 +3,7 @@ package clusterquery_test
 import (
 	"testing"
 
+	promstorage "github.com/prometheus/prometheus/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -41,6 +42,41 @@ func TestBackendServesFromCluster(t *testing.T) {
 
 	// Both shards' series, reached through the label endpoint's enumeration seam.
 	assert.Equal(t, []string{"http_requests_total", "up"}, values)
+}
+
+func TestBackendPushesMetricLabelLimitToShards(t *testing.T) {
+	t.Parallel()
+	const shards = 2
+	endpoint := etcdtest.Start(t)
+	keys := shardKeys(shards)
+	node := startNode(t, endpoint, "node-a", map[string][]string{
+		keys[0]: {"a", "e", "f", "g"},
+		keys[1]: {"a", "b", "c", "d"},
+	})
+
+	b := storagebackend.NewQuery(clusterquery.New(openRouter(t, endpoint, 1, shards), 0))
+	q, err := b.Querier(0, 1000)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = q.Close() })
+
+	hint := &promstorage.LabelHints{Limit: 2}
+	values, _, err := q.LabelValues(t.Context(), "__name__", hint)
+	require.NoError(t, err)
+	require.Equal(t, []string{"a", "b"}, values)
+	names, _, err := q.LabelNames(t.Context(), hint)
+	require.NoError(t, err)
+	require.Equal(t, []string{"__name__", "route"}, names)
+
+	node.mu.Lock()
+	defer node.mu.Unlock()
+	require.Len(t, node.labelRequests, 4)
+	for _, req := range node.labelRequests {
+		if len(req.Name) == 0 {
+			require.Greater(t, req.Limit, 2, "the native index also enumerates hidden names")
+		} else {
+			require.Equal(t, 3, req.Limit)
+		}
+	}
 }
 
 // TestBackendRefusesIngest pins that a query-only backend says so rather than panicking on the

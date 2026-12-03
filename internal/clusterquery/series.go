@@ -115,21 +115,23 @@ func (s *Source) keys(
 //
 // The per-shard Limit is deliberately the caller's, not a share of it. A shard cannot know which of
 // its values survive the union, so splitting the budget would return fewer than Limit values while
-// more existed. The union is truncated once, after sorting, which is where the limit means what the
-// caller asked for.
+// more existed. Exact mode takes the sorted prefix across all shards. StopAtLimit allows the
+// router to stop once it has enough distinct values.
 func (s *Source) ColumnValues(
 	ctx context.Context, tenant signal.TenantID, req storage.ValuesRequest,
 ) ([][]byte, error) {
 	seen := map[string]struct{}{}
+	stopAtLimit := req.StopAtLimit && req.Limit > 0
 
 	for _, sk := range s.shardKeys(tenant) {
 		got, err := s.rt.Values(ctx, cluster.ValuesRequest{
-			Signal:  req.Signal,
-			Column:  req.Column,
-			AttrKey: req.AttrKey,
-			Start:   req.Start,
-			End:     req.End,
-			Limit:   req.Limit,
+			Signal:      req.Signal,
+			Column:      req.Column,
+			AttrKey:     req.AttrKey,
+			Start:       req.Start,
+			End:         req.End,
+			Limit:       req.Limit,
+			StopAtLimit: req.StopAtLimit,
 		}, sk)
 		if err != nil {
 			return nil, errors.Wrapf(err, "list %s values of shard %q", req.Signal, sk)
@@ -137,6 +139,12 @@ func (s *Source) ColumnValues(
 
 		for _, v := range got {
 			seen[string(v)] = struct{}{}
+			if stopAtLimit && len(seen) == req.Limit {
+				break
+			}
+		}
+		if stopAtLimit && len(seen) == req.Limit {
+			break
 		}
 	}
 
