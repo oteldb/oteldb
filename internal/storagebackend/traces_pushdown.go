@@ -184,7 +184,9 @@ func lowerSpanMatcher(m traceql.SpanMatcher) ([]traceFilter, bool) {
 	case traceql.SpanID:
 		return one(spanCondition(sigtrace.ColSpanID, hexStatic, pred))
 	case traceql.ParentID:
-		return one(spanCondition(sigtrace.ColParentSpanID, parentHexStatic, pred))
+		filter := spanCondition(sigtrace.ColParentSpanID, parentHexStatic, pred)
+		filter.conditions[0].PhysicalColumn = true
+		return one(filter)
 	case traceql.TraceID:
 		f := spanCondition(sigtrace.ColTraceID, hexStatic, pred)
 		// trace_id carries an equality bloom: the trace-by-id lookup prunes to the parts holding it.
@@ -229,7 +231,7 @@ func lowerRootMatcher(m traceql.SpanMatcher) ([]traceFilter, bool) {
 	// A root span is one with no parent span id.
 	isRoot := fetch.Condition{
 		Column: sigtrace.ColParentSpanID,
-		Match:  func(v signal.Value) bool { return len(v.Str()) == 0 },
+		Match:  func(v signal.Value) bool { return otelSpanID(v.Str()).IsEmpty() },
 	}
 
 	// A rootless trace has an empty root name and service, so a predicate that accepts the empty
@@ -438,11 +440,12 @@ func hexStatic(v signal.Value) (r traceql.Static) {
 
 // parentHexStatic projects a parent span id, which the engine evaluates to nil for a root span.
 func parentHexStatic(v signal.Value) (r traceql.Static) {
-	if raw := v.Str(); len(raw) > 0 {
-		r.SetString(hex.EncodeToString(raw))
-	} else {
+	id := otelSpanID(v.Str())
+	if id.IsEmpty() {
 		r.SetNil()
+		return r
 	}
+	r.SetString(id.Hex())
 	return r
 }
 

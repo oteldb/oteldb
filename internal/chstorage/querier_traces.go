@@ -569,6 +569,15 @@ func getTraceQLMatcher(matcher traceql.SpanMatcher) (e chsql.Expr, _ bool) {
 		return chsql.JoinOr(exprs...), true
 	}
 
+	if matcher.Attribute.Prop == traceql.ParentID && !matcher.Attribute.Parent && matcher.Static.Type == traceql.TypeNil {
+		switch matcher.Op {
+		case traceql.OpEq:
+			return spanIsRoot(), true
+		case traceql.OpNotEq:
+			return chsql.Not(spanIsRoot()), true
+		}
+	}
+
 	var op func(l, r chsql.Expr) chsql.Expr
 	switch matcher.Op {
 	case traceql.OpEq:
