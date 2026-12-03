@@ -39,6 +39,9 @@ func (c *codeRecorder) Unwrap() http.ResponseWriter {
 //
 // GET /loki/api/v1/detected_field/{field}/values
 func (s *Server) handleDetectedFieldValuesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/detected_field/{field}/values"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -153,7 +156,8 @@ func (s *Server) handleDetectedFieldValuesRequest(args [1]string, argsEscaped bo
 					In:   "query",
 				}: params.Since,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -209,6 +213,9 @@ func (s *Server) handleDetectedFieldValuesRequest(args [1]string, argsEscaped bo
 //
 // GET /loki/api/v1/detected_fields
 func (s *Server) handleDetectedFieldsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/detected_fields"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -319,7 +326,8 @@ func (s *Server) handleDetectedFieldsRequest(args [0]string, argsEscaped bool, w
 					In:   "query",
 				}: params.Since,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -375,6 +383,9 @@ func (s *Server) handleDetectedFieldsRequest(args [0]string, argsEscaped bool, w
 //
 // GET /loki/api/v1/detected_labels
 func (s *Server) handleDetectedLabelsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/detected_labels"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -485,7 +496,8 @@ func (s *Server) handleDetectedLabelsRequest(args [0]string, argsEscaped bool, w
 					In:   "query",
 				}: params.Since,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -541,6 +553,9 @@ func (s *Server) handleDetectedLabelsRequest(args [0]string, argsEscaped bool, w
 //
 // GET /loki/api/v1/drilldown-limits
 func (s *Server) handleDrilldownLimitsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/drilldown-limits"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -620,6 +635,7 @@ func (s *Server) handleDrilldownLimitsRequest(args [0]string, argsEscaped bool, 
 			Body:             nil,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -676,6 +692,9 @@ func (s *Server) handleDrilldownLimitsRequest(args [0]string, argsEscaped bool, 
 //
 // GET /loki/api/v1/index/stats
 func (s *Server) handleIndexStatsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/index/stats"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -782,7 +801,8 @@ func (s *Server) handleIndexStatsRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.Query,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -838,6 +858,9 @@ func (s *Server) handleIndexStatsRequest(args [0]string, argsEscaped bool, w htt
 //
 // GET /loki/api/v1/label/{name}/values
 func (s *Server) handleLabelValuesRequest(args [1]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/label/{name}/values"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -952,7 +975,8 @@ func (s *Server) handleLabelValuesRequest(args [1]string, argsEscaped bool, w ht
 					In:   "path",
 				}: params.Name,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1008,6 +1032,9 @@ func (s *Server) handleLabelValuesRequest(args [1]string, argsEscaped bool, w ht
 //
 // GET /loki/api/v1/labels
 func (s *Server) handleLabelsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/labels"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1114,7 +1141,8 @@ func (s *Server) handleLabelsRequest(args [0]string, argsEscaped bool, w http.Re
 					In:   "query",
 				}: params.Since,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1171,6 +1199,9 @@ func (s *Server) handleLabelsRequest(args [0]string, argsEscaped bool, w http.Re
 //
 // GET /loki/api/v1/patterns
 func (s *Server) handlePatternsRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/patterns"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1285,7 +1316,8 @@ func (s *Server) handlePatternsRequest(args [0]string, argsEscaped bool, w http.
 					In:   "query",
 				}: params.Step,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1341,6 +1373,9 @@ func (s *Server) handlePatternsRequest(args [0]string, argsEscaped bool, w http.
 //
 // POST /loki/api/v1/push
 func (s *Server) handlePushRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/push"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1439,6 +1474,7 @@ func (s *Server) handlePushRequest(args [0]string, argsEscaped bool, w http.Resp
 			Body:             request,
 			RawBody:          rawBody,
 			Params:           middleware.Parameters{},
+			ParamsStruct:     nil,
 			Raw:              r,
 		}
 
@@ -1495,6 +1531,9 @@ func (s *Server) handlePushRequest(args [0]string, argsEscaped bool, w http.Resp
 //
 // GET /loki/api/v1/query
 func (s *Server) handleQueryRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/query"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1605,7 +1644,8 @@ func (s *Server) handleQueryRequest(args [0]string, argsEscaped bool, w http.Res
 					In:   "query",
 				}: params.Direction,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1661,6 +1701,9 @@ func (s *Server) handleQueryRequest(args [0]string, argsEscaped bool, w http.Res
 //
 // GET /loki/api/v1/query_range
 func (s *Server) handleQueryRangeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/query_range"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1783,7 +1826,8 @@ func (s *Server) handleQueryRangeRequest(args [0]string, argsEscaped bool, w htt
 					In:   "query",
 				}: params.Direction,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -1839,6 +1883,9 @@ func (s *Server) handleQueryRangeRequest(args [0]string, argsEscaped bool, w htt
 //
 // GET /loki/api/v1/index/volume
 func (s *Server) handleQueryVolumeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/index/volume"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -1961,7 +2008,8 @@ func (s *Server) handleQueryVolumeRequest(args [0]string, argsEscaped bool, w ht
 					In:   "query",
 				}: params.AggregateBy,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2017,6 +2065,9 @@ func (s *Server) handleQueryVolumeRequest(args [0]string, argsEscaped bool, w ht
 //
 // GET /loki/api/v1/index/volume_range
 func (s *Server) handleQueryVolumeRangeRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/index/volume_range"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2143,7 +2194,8 @@ func (s *Server) handleQueryVolumeRangeRequest(args [0]string, argsEscaped bool,
 					In:   "query",
 				}: params.AggregateBy,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
@@ -2199,6 +2251,9 @@ func (s *Server) handleQueryVolumeRangeRequest(args [0]string, argsEscaped bool,
 //
 // GET /loki/api/v1/series
 func (s *Server) handleSeriesRequest(args [0]string, argsEscaped bool, w http.ResponseWriter, r *http.Request) {
+	// Set the matched route, so that instrumentation like otelhttp can use it
+	// as http.route.
+	r.Pattern = "/loki/api/v1/series"
 	statusWriter := &codeRecorder{ResponseWriter: w}
 	w = statusWriter
 	otelAttrs := []attribute.KeyValue{
@@ -2309,7 +2364,8 @@ func (s *Server) handleSeriesRequest(args [0]string, argsEscaped bool, w http.Re
 					In:   "query",
 				}: params.Match,
 			},
-			Raw: r,
+			ParamsStruct: params,
+			Raw:          r,
 		}
 
 		type (
