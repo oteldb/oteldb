@@ -236,6 +236,9 @@ func (h *LokiAPI) IndexStats(context.Context, lokiapi.IndexStatsParams) (*lokiap
 	return &lokiapi.IndexStats{}, nil
 }
 
+// labelValuesLimit bounds the autocomplete response for high-cardinality labels.
+const labelValuesLimit = 1000
+
 // LabelValues implements labelValues operation.
 // Get values of label.
 //
@@ -260,9 +263,11 @@ func (h *LokiAPI) LabelValues(ctx context.Context, params lokiapi.LabelValuesPar
 	}
 
 	iter, err := h.q.LabelValues(ctx, params.Name, logstorage.LabelsOptions{
-		Start: start,
-		End:   end,
-		Query: sel,
+		Start:       start,
+		End:         end,
+		Query:       sel,
+		Limit:       labelValuesLimit,
+		StopAtLimit: true,
 	})
 	if err != nil {
 		return nil, executionErr(ctx, err, "get label values")
@@ -271,11 +276,14 @@ func (h *LokiAPI) LabelValues(ctx context.Context, params lokiapi.LabelValuesPar
 		_ = iter.Close()
 	}()
 
-	var values []string
-	if err := iterators.ForEach(iter, func(tag logstorage.Label) error {
+	var (
+		values []string
+		tag    logstorage.Label
+	)
+	for len(values) < labelValuesLimit && iter.Next(&tag) {
 		values = append(values, tag.Value)
-		return nil
-	}); err != nil {
+	}
+	if err := iter.Err(); err != nil {
 		return nil, executionErr(ctx, err, "read label values")
 	}
 	lg.Debug("Got label values",

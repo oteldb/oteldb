@@ -39,6 +39,8 @@ type LabelsOptions struct {
 	//
 	// Querier ignores parameter, if it is zero.
 	Limit int
+	// StopAtLimit allows autocomplete to return any distinct subset up to Limit.
+	StopAtLimit bool
 }
 
 // SeriesOptions defines options for [Querier.Series] method.

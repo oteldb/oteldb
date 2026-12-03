@@ -2,10 +2,14 @@ package lokie2e_test
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
 
 	"github.com/oteldb/storage"
 
@@ -127,4 +131,40 @@ func TestStorageBackend(t *testing.T) {
 			require.Zero(t, entries)
 		}
 	})
+}
+
+func TestStorageBackendLabelValuesLimit(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store, err := storage.InMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close(context.Background())) })
+	backend := storagebackend.New(store)
+
+	now := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
+	batch := plog.NewLogs()
+	resource := batch.ResourceLogs().AppendEmpty()
+	resource.Resource().Attributes().PutStr("service.name", "gh-archive")
+	records := resource.ScopeLogs().AppendEmpty().LogRecords()
+	for i := 1004; i >= 0; i-- {
+		rec := records.AppendEmpty()
+		rec.SetTimestamp(pcommon.NewTimestampFromTime(now.Add(time.Duration(i) * time.Millisecond)))
+		rec.Attributes().PutStr("github.event.id", fmt.Sprintf("%06d", i))
+	}
+	require.NoError(t, backend.ConsumeLogs(ctx, batch))
+
+	c := setupDB(t, integration.TraceProvider(t), backend.Logs(), backend.Logs())
+	r, err := c.LabelValues(ctx, lokiapi.LabelValuesParams{
+		Name:  "github_event_id",
+		Start: lokiapi.NewOptLokiTime(asLokiTime(pcommon.NewTimestampFromTime(now))),
+		End:   lokiapi.NewOptLokiTime(asLokiTime(pcommon.NewTimestampFromTime(now.Add(2 * time.Second)))),
+	})
+	require.NoError(t, err)
+	require.Len(t, r.Data, 1000)
+	require.True(t, slices.IsSorted(r.Data))
+	require.Len(t, slices.Compact(r.Data), 1000)
+	for _, id := range r.Data {
+		require.GreaterOrEqual(t, id, "000000")
+		require.LessOrEqual(t, id, "001004")
+	}
 }

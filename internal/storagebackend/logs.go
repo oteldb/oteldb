@@ -725,15 +725,16 @@ func (q *LogQuerier) LabelValues(ctx context.Context, labelName string, opts log
 	}
 
 	values := map[string]struct{}{}
+	stopAtLimit := opts.StopAtLimit && opts.Limit > 0
 	if err := q.forEachLogStreamLabel(ctx, opts.Start, opts.End, opts.Query.Matchers, func(name, value string) {
-		if name == labelName {
+		if name == labelName && (!stopAtLimit || len(values) < opts.Limit) {
 			values[value] = struct{}{}
 		}
 	}); err != nil {
 		return nil, err
 	}
 
-	if len(opts.Query.Matchers) == 0 {
+	if len(opts.Query.Matchers) == 0 && (!stopAtLimit || len(values) < opts.Limit) {
 		if err := q.recordAttrValues(ctx, labelName, opts, values); err != nil {
 			return nil, err
 		}
@@ -781,11 +782,12 @@ func (q *LogQuerier) recordAttrValues(
 		}
 
 		got, err := q.b.src.ColumnValues(ctx, q.b.tenant, storage.ValuesRequest{
-			Signal:  signal.Log,
-			AttrKey: ki.Key,
-			Start:   lo,
-			End:     hi,
-			Limit:   opts.Limit,
+			Signal:      signal.Log,
+			AttrKey:     ki.Key,
+			Start:       lo,
+			End:         hi,
+			Limit:       opts.Limit,
+			StopAtLimit: opts.StopAtLimit,
 		})
 		if err != nil {
 			return errors.Wrapf(err, "values of log attribute %q", ki.Key)
@@ -793,6 +795,9 @@ func (q *LogQuerier) recordAttrValues(
 
 		for _, v := range got {
 			values[string(v)] = struct{}{}
+			if opts.StopAtLimit && opts.Limit > 0 && len(values) == opts.Limit {
+				return nil
+			}
 		}
 	}
 
