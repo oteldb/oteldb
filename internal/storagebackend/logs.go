@@ -159,6 +159,9 @@ func (n *logStreamNode) fetchBatches(ctx context.Context, lo, hi int64, opts fet
 		attribute.Bool("storage.selector_pushed", selectorPushed),
 		attribute.Int("storage.limit", req.Limit),
 	)
+	if !selectorPushed {
+		req.RequiredLogLabels = n.selectorMatchers().requiredLogLabels()
+	}
 	// Selector record-attribute conditions plus any offloaded line filters (set by LogQLOptimizer).
 	if len(selConds)+len(n.conditions) > 0 {
 		conds := make([]fetch.Condition, 0, len(selConds)+len(n.conditions))
@@ -562,6 +565,25 @@ type preparedMatcher struct {
 	level        bool
 	regexpMatch  func(string) bool
 	stringValues [][]byte
+}
+
+// requiredLogLabels returns stored labels required by nonempty equality matchers. The hint only
+// prunes parts, so typed values, aliases and precedence still use the exact selector.
+func (p preparedSelector) requiredLogLabels() []string {
+	var required []string
+	for _, m := range p {
+		name := string(m.Label)
+		if m.Op != logql.OpEq || m.matches("") || isLevelLabelName(name) {
+			continue
+		}
+		switch name {
+		case logstorage.LabelServiceName, logstorage.LabelTraceID, logstorage.LabelSpanID, logstorage.LabelBody:
+			// SetFromRecord can synthesize labels independently of stored attribute keys.
+			continue
+		}
+		required = append(required, name)
+	}
+	return required
 }
 
 // prepareSelector compiles matchers for repeated evaluation. It is called once per query; [match]
