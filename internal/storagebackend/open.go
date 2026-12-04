@@ -67,6 +67,12 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 			storage.WithDurability(storage.DurabilityEphemeral),
 		)
 	case "file":
+		if cfg.ReadOnly {
+			// The file backend constructor creates a missing root. A backup must use an existing one.
+			if _, err := os.Stat(layout.Parts); err != nil {
+				return nil, nil, errors.Wrap(err, "stat read-only parts directory")
+			}
+		}
 		fb, err := backendfile.New(layout.Parts)
 		if err != nil {
 			return nil, nil, errors.Wrap(err, "open file backend")
@@ -93,16 +99,10 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		opts = append(opts, storage.WithFlushThresholdBytes(int64(cfg.FlushThresholdBytes)))
 	}
 
-	if cfg.ReadOnly {
-		// A durable store with no explicit interval flushes periodically by default, and the loop
-		// that does it also merges parts and applies retention. A negative interval opts out, which
-		// is what read-only means here: the engine only reads.
-		opts = append(opts, storage.WithFlushInterval(-1))
-		if cfg.Cluster != nil && len(cfg.Cluster.Etcd) > 0 {
-			lg.Warn("Not joining the storage cluster: the engine is open read-only, " +
-				"so it serves only the data this node holds locally")
-			cfg.Cluster = nil
-		}
+	if cfg.ReadOnly && cfg.Cluster != nil && len(cfg.Cluster.Etcd) > 0 {
+		lg.Warn("Not joining the storage cluster: the engine is open read-only, " +
+			"so it serves only the data this node holds locally")
+		cfg.Cluster = nil
 	}
 
 	if clusterOpt, err := clusterOption(cfg.Cluster, lg); err != nil {
@@ -188,6 +188,7 @@ func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	opts := storage.Options{
 		WALSync:       walSync,
 		MaxQueryBytes: caches.MaxQuery,
+		ReadOnly:      cfg.ReadOnly,
 	}
 	if !cfg.ReadOnly {
 		opts.MetricPressureGenerations = cfg.MetricPressureGenerations
