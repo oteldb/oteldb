@@ -19,7 +19,7 @@ import (
 //     and a template error is likewise recorded as __error__;
 //   - line filters, label filters and the distinct filter exist to drop entries.
 func stageKeepsEveryEntry(stage logql.PipelineStage) bool {
-	switch stage.(type) {
+	switch stage := stage.(type) {
 	case *logql.JSONExpressionParser,
 		*logql.LogfmtExpressionParser,
 		*logql.RegexpLabelParser,
@@ -31,14 +31,20 @@ func stageKeepsEveryEntry(stage logql.PipelineStage) bool {
 		*logql.DropLabelsExpr,
 		*logql.KeepLabelsExpr:
 		return true
-	case *logql.LineFilter,
-		*logql.LabelFilter,
+	case *logql.LineFilter:
+		return isEmptyContains(stage)
+	case *logql.LabelFilter,
 		*logql.DistinctFilter:
 		return false
 	default:
 		// Unknown (or newly added) stage: assume it drops.
 		return false
 	}
+}
+
+func isEmptyContains(stage logql.PipelineStage) bool {
+	filter, ok := stage.(*logql.LineFilter)
+	return ok && filter.Op == logql.OpEq && !filter.By.IP && filter.By.Value == "" && len(filter.Or) == 0
 }
 
 // keepsEveryEntry reports whether the node passes through every entry the input node yields: the
