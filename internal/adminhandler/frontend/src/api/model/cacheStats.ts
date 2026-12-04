@@ -14,6 +14,8 @@ import type { ProfileSymbolCacheStats } from './profileSymbolCacheStats.ts';
 export interface CacheStats {
   decode_cache: DecodeCacheStats;
   object_read?: ObjectReadCacheStats;
+  /** Shared cache of parsed record column directories and decompressed frames. */
+  record_decode?: ObjectReadCacheStats;
   postings?: PostingCacheStats;
   profile_symbols?: ProfileSymbolCacheStats;
 }

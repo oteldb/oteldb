@@ -138,6 +138,9 @@ func TestAdmin_EngineStorage(t *testing.T) {
 			ObjectRead: &backend.CacheStats{
 				Hits: 14, Misses: 8, Evictions: 3, Bytes: 2048, Items: 5,
 			},
+			RecordDecode: &backend.CacheStats{
+				Hits: 10, Misses: 5, Evictions: 1, Bytes: 32768, Items: 4,
+			},
 			Postings: backend.PostingCacheStats{
 				Hits: 25, Builds: 5, Joins: 3, Skipped: 2, ChunksVisited: 24, ChunksAvoided: 120,
 				Evictions: 1, Bytes: 8192, Items: 4,
@@ -190,6 +193,9 @@ func TestAdmin_EngineStorage(t *testing.T) {
 	assert.Equal(t, adminapi.NewOptObjectReadCacheStats(adminapi.ObjectReadCacheStats{
 		Hits: 14, Misses: 8, Evictions: 3, Bytes: 2048, Items: 5,
 	}), e.Caches.ObjectRead)
+	assert.Equal(t, adminapi.NewOptObjectReadCacheStats(adminapi.ObjectReadCacheStats{
+		Hits: 10, Misses: 5, Evictions: 1, Bytes: 32768, Items: 4,
+	}), e.Caches.RecordDecode)
 	assert.Equal(t, adminapi.NewOptPostingCacheStats(adminapi.PostingCacheStats{
 		Hits: 25, Builds: 5, Joins: 3, Skipped: 2, ChunksVisited: 24, ChunksAvoided: 120,
 		Evictions: 1, Bytes: 8192, Items: 4,

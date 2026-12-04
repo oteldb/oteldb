@@ -336,12 +336,13 @@ func s3Backend(ctx context.Context, cfg *S3Config) (backend.Backend, error) {
 // the storage engine. Unlike the storage library (where these are opt-in), oteldb enables all three
 // by default and treats them as opt-out.
 type cacheSettings struct {
-	ReadCache      int64
-	DecodeCache    int64
-	DecodeMemory   int64
-	MergeMemory    int64
-	MaxQuery       int64
-	AggregateStats bool
+	ReadCache         int64
+	DecodeCache       int64
+	RecordDecodeCache int64
+	DecodeMemory      int64
+	MergeMemory       int64
+	MaxQuery          int64
+	AggregateStats    bool
 }
 
 // resolveCacheSettings resolves the cache/optimization settings from config. Unset fields are sized
@@ -350,9 +351,10 @@ type cacheSettings struct {
 // that cache, and an explicit AggregateStats=false disables the sidecar.
 func resolveCacheSettings(cfg Config) cacheSettings {
 	s := cacheSettings{
-		ReadCache:      resolveCacheBytes(cfg.ReadCacheBytes, defaultReadCacheBytes),
-		DecodeCache:    resolveCacheBytes(cfg.DecodeCacheBytes, defaultDecodeCacheBytes),
-		AggregateStats: cfg.AggregateStats == nil || *cfg.AggregateStats,
+		ReadCache:         resolveCacheBytes(cfg.ReadCacheBytes, defaultReadCacheBytes),
+		DecodeCache:       resolveCacheBytes(cfg.DecodeCacheBytes, defaultDecodeCacheBytes),
+		RecordDecodeCache: resolveCacheBytes(cfg.RecordDecodeCacheBytes, func() int64 { return 0 }),
+		AggregateStats:    cfg.AggregateStats == nil || *cfg.AggregateStats,
 	}
 	// The decode-memory default fits around the caches, so it must resolve after them (an explicit
 	// cache size shrinks or grows the remaining budget accordingly).
@@ -377,6 +379,7 @@ func cacheOptions(s cacheSettings) []storage.Option {
 	opts := []storage.Option{
 		storage.WithReadCache(s.ReadCache),
 		storage.WithDecodeCache(s.DecodeCache),
+		storage.WithRecordDecodeCache(s.RecordDecodeCache),
 		storage.WithDecodeMemory(s.DecodeMemory),
 	}
 	if s.MergeMemory != 0 {

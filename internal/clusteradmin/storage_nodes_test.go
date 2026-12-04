@@ -25,6 +25,7 @@ func TestStorageNodeReportsPreserveObservations(t *testing.T) {
 			signal.ReadGapAfterUnixNano = adminapi.NewOptInt64(math.MinInt64)
 			signal.LostParts = adminapi.NewOptUint64(7)
 			caches.ObjectRead.SetTo(adminapi.ObjectReadCacheStats{Hits: 9, Misses: 4, Evictions: 2, Bytes: 2048, Items: 5})
+			caches.RecordDecode.SetTo(adminapi.ObjectReadCacheStats{Hits: 6, Misses: 3, Evictions: 1, Bytes: 8192, Items: 2})
 			caches.Postings.SetTo(adminapi.PostingCacheStats{
 				Hits: 6, Builds: 5, Joins: 3, Skipped: 2, ChunksVisited: 20, ChunksAvoided: 40,
 				Evictions: 1, Bytes: 8192, Items: 4,
@@ -70,6 +71,9 @@ func TestStorageNodeReportsPreserveObservations(t *testing.T) {
 	require.Equal(t, adminapi.NewOptObjectReadCacheStats(adminapi.ObjectReadCacheStats{
 		Hits: 18, Misses: 8, Evictions: 4, Bytes: 4096, Items: 10,
 	}), caches.ObjectRead)
+	require.Equal(t, adminapi.NewOptObjectReadCacheStats(adminapi.ObjectReadCacheStats{
+		Hits: 12, Misses: 6, Evictions: 2, Bytes: 16384, Items: 4,
+	}), caches.RecordDecode)
 	require.Equal(t, adminapi.NewOptPostingCacheStats(adminapi.PostingCacheStats{
 		Hits: 12, Builds: 10, Joins: 6, Skipped: 4, ChunksVisited: 40, ChunksAvoided: 80,
 		Evictions: 2, Bytes: 16384, Items: 8,

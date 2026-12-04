@@ -220,8 +220,10 @@ func (s *AdmissionStats) SetOverflowed(val int64) {
 
 // Ref: #/components/schemas/CacheStats
 type CacheStats struct {
-	DecodeCache    DecodeCacheStats           `json:"decode_cache"`
-	ObjectRead     OptObjectReadCacheStats    `json:"object_read"`
+	DecodeCache DecodeCacheStats        `json:"decode_cache"`
+	ObjectRead  OptObjectReadCacheStats `json:"object_read"`
+	// Shared cache of parsed record column directories and decompressed frames.
+	RecordDecode   OptObjectReadCacheStats    `json:"record_decode"`
 	Postings       OptPostingCacheStats       `json:"postings"`
 	ProfileSymbols OptProfileSymbolCacheStats `json:"profile_symbols"`
 }
@@ -234,6 +236,11 @@ func (s *CacheStats) GetDecodeCache() DecodeCacheStats {
 // GetObjectRead returns the value of ObjectRead.
 func (s *CacheStats) GetObjectRead() OptObjectReadCacheStats {
 	return s.ObjectRead
+}
+
+// GetRecordDecode returns the value of RecordDecode.
+func (s *CacheStats) GetRecordDecode() OptObjectReadCacheStats {
+	return s.RecordDecode
 }
 
 // GetPostings returns the value of Postings.
@@ -254,6 +261,11 @@ func (s *CacheStats) SetDecodeCache(val DecodeCacheStats) {
 // SetObjectRead sets the value of ObjectRead.
 func (s *CacheStats) SetObjectRead(val OptObjectReadCacheStats) {
 	s.ObjectRead = val
+}
+
+// SetRecordDecode sets the value of RecordDecode.
+func (s *CacheStats) SetRecordDecode(val OptObjectReadCacheStats) {
+	s.RecordDecode = val
 }
 
 // SetPostings sets the value of Postings.

@@ -743,6 +743,9 @@ components:
           $ref: "#/components/schemas/DecodeCacheStats"
         object_read:
           $ref: "#/components/schemas/ObjectReadCacheStats"
+        record_decode:
+          $ref: "#/components/schemas/ObjectReadCacheStats"
+          description: "Shared cache of parsed record column directories and decompressed frames."
         postings:
           $ref: "#/components/schemas/PostingCacheStats"
         profile_symbols:
