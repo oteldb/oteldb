@@ -37,9 +37,9 @@ func TestSearchTraceQLStatusCodes(t *testing.T) {
 		querierErr error
 		code       int
 	}{
-		"unsupported intrinsic": {"{nestedSetParent<0}", nil, http.StatusNotImplemented},
+		"unsupported intrinsic": {"{nestedSetParent=2}", nil, http.StatusNotImplemented},
 		"unsupported intrinsic in conjunction": {
-			"{nestedSetParent<0 && true}", nil, http.StatusNotImplemented,
+			"{nestedSetParent=2 && true}", nil, http.StatusNotImplemented,
 		},
 		"unsupported child count": {"{childCount>1}", nil, http.StatusNotImplemented},
 		"unsupported query hint":  {"{} with(most_recent=true)", nil, http.StatusNotImplemented},

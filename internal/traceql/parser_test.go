@@ -1327,6 +1327,9 @@ func runParseTests(t *testing.T, tests []TestCase) {
 }
 
 func FuzzParse(f *testing.F) {
+	for _, tt := range rootComparisonTests {
+		f.Add(tt.query)
+	}
 	for _, tt := range tests {
 		f.Add(tt.input)
 	}

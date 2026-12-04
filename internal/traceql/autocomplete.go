@@ -112,11 +112,11 @@ func parseAutocomplete(input string) (c autocompleteExpr) {
 				return autocompleteExpr{}
 			}
 		default:
-			c.Matchers = append(c.Matchers, BinaryFieldExpr{
+			c.Matchers = append(c.Matchers, lowerNestedSetParent(BinaryFieldExpr{
 				Left:  left,
 				Op:    op,
 				Right: right,
-			})
+			}))
 		}
 
 		switch t := p.peek(); t.Type {
