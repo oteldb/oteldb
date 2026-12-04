@@ -169,6 +169,7 @@ func TestOpenReadOnlyWarnsAboutResolvedWAL(t *testing.T) {
 			cfg := Config{Backend: "file", Dir: dir, WALDir: tt.walDir(dir), ReadOnly: true}
 			layout, err := cfg.Layout()
 			require.NoError(t, err)
+			require.NoError(t, os.Mkdir(layout.Parts, 0o750))
 			require.NoError(t, os.MkdirAll(layout.WAL, 0o750))
 			require.NoError(t, os.WriteFile(filepath.Join(layout.WAL, "segment"), []byte("x"), 0o600))
 
