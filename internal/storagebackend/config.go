@@ -50,6 +50,8 @@ type Config struct {
 	// DecodeCacheBytes sizes the per-tenant LRU cache of decoded column blocks and parsed directories.
 	// Unset uses one eighth of the detected memory budget with a 64 MiB floor. Set to 0 to disable.
 	DecodeCacheBytes *xbytes.Bytes `json:"decode_cache_bytes" yaml:"decode_cache_bytes"`
+	// RecordDecodeCacheBytes bounds the shared record query decode cache. Zero disables it.
+	RecordDecodeCacheBytes *xbytes.Bytes `json:"record_decode_cache_bytes" yaml:"record_decode_cache_bytes"`
 	// NativeQueryCacheBytes bounds completed native metric results. Unset uses 64 MiB; zero disables.
 	NativeQueryCacheBytes *xbytes.Bytes `json:"native_query_cache_bytes" yaml:"native_query_cache_bytes"`
 	// NativeQuerySharing deduplicates overlapping native metric reads. Unset enables it.
@@ -209,6 +211,7 @@ func (cfg *Config) validate() error {
 	if err := checkBytes(
 		optionalBytes("read_cache_bytes", cfg.ReadCacheBytes),
 		optionalBytes("decode_cache_bytes", cfg.DecodeCacheBytes),
+		optionalBytes("record_decode_cache_bytes", cfg.RecordDecodeCacheBytes),
 		optionalBytes("native_query_cache_bytes", cfg.NativeQueryCacheBytes),
 		optionalBytes("decode_memory_bytes", cfg.DecodeMemoryBytes),
 		optionalBytes("max_query_bytes", cfg.MaxQueryBytes),

@@ -53,6 +53,12 @@ func mapEngineStats(s storage.StoreStats) adminapi.EngineStats {
 			Items:     int64(read.Items),
 		})
 	}
+	if cache := s.Caches.RecordDecode; cache != nil {
+		out.Caches.RecordDecode.SetTo(adminapi.ObjectReadCacheStats{
+			Hits: cache.Hits, Misses: cache.Misses, Evictions: cache.Evictions,
+			Bytes: cache.Bytes, Items: int64(cache.Items),
+		})
+	}
 	for _, t := range s.Tenants {
 		out.Tenants = append(out.Tenants, mapTenantStats(t))
 	}

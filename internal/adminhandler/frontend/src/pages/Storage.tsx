@@ -472,6 +472,15 @@ export function Storage() {
                 />
               </Col>
             ) : null}
+            {eng.caches.record_decode ? (
+              <Col size={COL}>
+                <LookupCache
+                  title="Record decode cache"
+                  itemLabel="cached directories and frames"
+                  stats={eng.caches.record_decode}
+                />
+              </Col>
+            ) : null}
             {eng.caches.postings ? (
               <Col size={COL}>
                 <PostingCache stats={eng.caches.postings} />

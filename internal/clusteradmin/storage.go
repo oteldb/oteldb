@@ -92,15 +92,8 @@ func addCaches(into *adminapi.CacheStats, from adminapi.CacheStats) {
 	into.DecodeCache.Misses += from.DecodeCache.Misses
 	into.DecodeCache.Bytes += from.DecodeCache.Bytes
 	into.DecodeCache.Items += from.DecodeCache.Items
-	if read, ok := from.ObjectRead.Get(); ok {
-		sum, _ := into.ObjectRead.Get()
-		sum.Hits += read.Hits
-		sum.Misses += read.Misses
-		sum.Evictions += read.Evictions
-		sum.Bytes += read.Bytes
-		sum.Items += read.Items
-		into.ObjectRead.SetTo(sum)
-	}
+	addReadCache(&into.ObjectRead, from.ObjectRead)
+	addReadCache(&into.RecordDecode, from.RecordDecode)
 	if postings, ok := from.Postings.Get(); ok {
 		sum, _ := into.Postings.Get()
 		sum.Hits += postings.Hits
@@ -122,6 +115,20 @@ func addCaches(into *adminapi.CacheStats, from adminapi.CacheStats) {
 		sum.Items += symbols.Items
 		into.ProfileSymbols.SetTo(sum)
 	}
+}
+
+func addReadCache(into *adminapi.OptObjectReadCacheStats, from adminapi.OptObjectReadCacheStats) {
+	read, ok := from.Get()
+	if !ok {
+		return
+	}
+	sum, _ := into.Get()
+	sum.Hits += read.Hits
+	sum.Misses += read.Misses
+	sum.Evictions += read.Evictions
+	sum.Bytes += read.Bytes
+	sum.Items += read.Items
+	into.SetTo(sum)
 }
 
 // addMaintenance sums the cycle counters and keeps the most recent cycle, which is the one an
