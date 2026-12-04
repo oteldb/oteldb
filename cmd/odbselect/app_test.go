@@ -19,7 +19,7 @@ func TestLoadConfig(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "odbselect.yml")
 	require.NoError(t, os.WriteFile(path, []byte(
-		"cluster:\n  etcd: [\"127.0.0.1:2379\"]\n  shards_per_tenant: 8\nloki:\n  bind: \"-\"\n",
+		"cluster:\n  etcd: [\"127.0.0.1:2379\"]\n  shards_per_tenant: 8\nloki:\n  bind: \"-\"\ndisable_query_compression: true\n",
 	), 0o600))
 
 	cfg, err := loadConfig(path)
@@ -32,6 +32,7 @@ func TestLoadConfig(t *testing.T) {
 	assert.Equal(t, ":3200", cfg.Tempo.Bind)
 	assert.False(t, enabled(cfg.Loki.Bind))
 	assert.Equal(t, 30*time.Second, cfg.ShutdownTimeout)
+	assert.True(t, cfg.DisableQueryCompression)
 }
 
 // TestValidateRequiresCluster pins that odbselect refuses to start without a cluster to read: it

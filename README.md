@@ -61,6 +61,13 @@ docker compose -f dev/local/ch/docker-compose.yml up -d
 
 You can open Grafana dashboard at http://localhost:3000/d/oteldb/oteldb
 
+## Query response compression
+
+The Prometheus, Loki, Tempo and Pyroscope HTTP APIs negotiate gzip or Zstandard with clients
+that advertise support. To disable query response compression, run `oteldb` or `odbselect`
+with `--disable-query-compression` or set `disable_query_compression: true` in its configuration.
+The same setting disables response message compression on the Pyroscope Connect API.
+
 ## Embedded storage
 
 oteldb can also run on the embedded [storage engine][storage] instead of ClickHouse. The engine is

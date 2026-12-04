@@ -1,6 +1,7 @@
 package queryapi
 
 import (
+	"math"
 	"net/http"
 	"strings"
 
@@ -23,6 +24,8 @@ import (
 type PyroscopeOptions struct {
 	// Querier serves the API.
 	Querier profilestorage.Querier
+	// DisableCompression sends Connect responses without message compression.
+	DisableCompression bool
 	// TracerProvider and MeterProvider instrument the server and the engine.
 	TracerProvider trace.TracerProvider
 	MeterProvider  metric.MeterProvider
@@ -54,7 +57,12 @@ func NewPyroscope(opts PyroscopeOptions) (*pyroscopeapi.Server, httpmiddleware.M
 		return nil, nil, errors.Wrap(err, "create connect interceptor")
 	}
 	querier := profilehandler.NewQuerierService(opts.Querier, engine)
-	connectPath, connectHandler := querierv1connect.NewQuerierServiceHandler(querier, connect.WithInterceptors(interceptor))
+	connectOptions := []connect.HandlerOption{connect.WithInterceptors(interceptor)}
+	if opts.DisableCompression {
+		// A send threshold preserves the ability to receive compressed requests.
+		connectOptions = append(connectOptions, connect.WithCompressMinBytes(math.MaxInt))
+	}
+	connectPath, connectHandler := querierv1connect.NewQuerierServiceHandler(querier, connectOptions...)
 
 	return s, connectMount(connectPath, connectHandler), nil
 }

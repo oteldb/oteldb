@@ -26,6 +26,7 @@ func main() {
 		set := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 		cfgPath := set.String("config", "", "Path to config (defaults to oteldb.yml)")
 		embedded := set.Bool("embedded", false, "Serve every signal from the embedded storage engine (no external ClickHouse required)")
+		disableQueryCompression := set.Bool("disable-query-compression", false, "Disable query API response compression")
 		if err := set.Parse(os.Args[1:]); err != nil {
 			return err
 		}
@@ -37,6 +38,7 @@ func main() {
 		if *embedded {
 			cfg.useEmbeddedStorage()
 		}
+		cfg.DisableQueryCompression = cfg.DisableQueryCompression || *disableQueryCompression
 
 		root, err := newApp(ctx, cfg, m)
 		if err != nil {

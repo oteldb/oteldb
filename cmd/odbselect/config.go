@@ -28,6 +28,8 @@ type Config struct {
 	// bound: it holds every shard owner's answer at once to merge them, so the owners' limits do not
 	// add up to one here. Unset ⇒ a share of the detected process budget; 0 ⇒ unbounded.
 	MaxQueryBytes *xbytes.Bytes `json:"max_query_bytes" yaml:"max_query_bytes"`
+	// DisableQueryCompression disables response compression on the query APIs.
+	DisableQueryCompression bool `json:"disable_query_compression" yaml:"disable_query_compression"`
 	// ShutdownTimeout bounds how long in-flight queries are given to finish. Zero ⇒ 30s.
 	ShutdownTimeout time.Duration `json:"shutdown_timeout" yaml:"shutdown_timeout"`
 }

@@ -215,10 +215,11 @@ func addOgen[
 		}
 
 		httpServer := queryapi.HTTPServer(queryapi.ServerOptions{
-			Name:    name,
-			Addr:    addr,
-			Logger:  zctx.From(ctx),
-			Metrics: app.telemetry,
+			Name:               name,
+			Addr:               addr,
+			Logger:             zctx.From(ctx),
+			Metrics:            app.telemetry,
+			DisableCompression: name == "admin" || app.cfg.DisableQueryCompression,
 		}, server, middlewares...)
 
 		parentCtx := ctx
@@ -277,9 +278,10 @@ func (app *App) trySetupPyroscope() error {
 	cfg.SetDefaults()
 
 	s, connectMount, err := queryapi.NewPyroscope(queryapi.PyroscopeOptions{
-		Querier:        q,
-		TracerProvider: app.telemetry.TracerProvider(),
-		MeterProvider:  app.telemetry.MeterProvider(),
+		Querier:            q,
+		DisableCompression: app.cfg.DisableQueryCompression,
+		TracerProvider:     app.telemetry.TracerProvider(),
+		MeterProvider:      app.telemetry.MeterProvider(),
 	})
 	if err != nil {
 		return err

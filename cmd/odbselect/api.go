@@ -57,9 +57,10 @@ func (a *App) setupAPIs(b *storagebackend.Backend) error {
 	}
 	if cfg := a.cfg.Pyroscope; enabled(cfg.Bind) {
 		s, connectMount, err := queryapi.NewPyroscope(queryapi.PyroscopeOptions{
-			Querier:        b.Profiles(),
-			TracerProvider: a.tel.TracerProvider(),
-			MeterProvider:  a.tel.MeterProvider(),
+			Querier:            b.Profiles(),
+			DisableCompression: a.cfg.DisableQueryCompression,
+			TracerProvider:     a.tel.TracerProvider(),
+			MeterProvider:      a.tel.MeterProvider(),
 		})
 		if err != nil {
 			return errors.Wrap(err, "pyroscope")
@@ -81,9 +82,10 @@ func serve[
 	},
 ](a *App, name, bind string, server S, extra ...httpmiddleware.Middleware) {
 	a.servers[name] = queryapi.HTTPServer(queryapi.ServerOptions{
-		Name:    name,
-		Addr:    bind,
-		Logger:  a.lg.Named(name),
-		Metrics: a.tel,
+		Name:               name,
+		Addr:               bind,
+		Logger:             a.lg.Named(name),
+		Metrics:            a.tel,
+		DisableCompression: a.cfg.DisableQueryCompression,
 	}, server, extra...)
 }
