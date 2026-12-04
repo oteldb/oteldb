@@ -15,6 +15,7 @@ func TestStorageNodeReportsPreserveObservations(t *testing.T) {
 	makeStats := func(legacy, fenced bool, owner string) *adminapi.StorageStats {
 		cluster := adminapi.ClusterStats{Self: owner, Members: []adminapi.ClusterMember{{ID: owner}}, Owned: []string{"t/_s0"}}
 		signal := adminapi.EngineSignalStats{Signal: adminapi.SignalMetrics}
+		var caches adminapi.CacheStats
 		if !legacy {
 			cluster.Fenced = adminapi.NewOptBool(fenced)
 			cluster.PrivateBackend = adminapi.NewOptBool(fenced)
@@ -23,10 +24,17 @@ func TestStorageNodeReportsPreserveObservations(t *testing.T) {
 			signal.HasReadGap = adminapi.NewOptBool(fenced)
 			signal.ReadGapAfterUnixNano = adminapi.NewOptInt64(math.MinInt64)
 			signal.LostParts = adminapi.NewOptUint64(7)
+			caches.ObjectRead.SetTo(adminapi.ObjectReadCacheStats{Hits: 9, Misses: 4, Evictions: 2, Bytes: 2048, Items: 5})
+			caches.Postings.SetTo(adminapi.PostingCacheStats{
+				Hits: 6, Builds: 5, Joins: 3, Skipped: 2, ChunksVisited: 20, ChunksAvoided: 40,
+				Evictions: 1, Bytes: 8192, Items: 4,
+			})
+			caches.ProfileSymbols.SetTo(adminapi.ProfileSymbolCacheStats{Hits: 11, Misses: 7, Bytes: 16384, Items: 6})
 		}
 		return &adminapi.StorageStats{StorageEnabled: true, Engine: adminapi.NewOptEngineStats(adminapi.EngineStats{
 			Cluster: adminapi.NewOptClusterStats(cluster),
 			Tenants: []adminapi.TenantStats{{Tenant: "t/_s0", Signals: []adminapi.EngineSignalStats{signal}}},
+			Caches:  caches,
 		})}
 	}
 	nodes := map[string]*fakeNode{
@@ -58,6 +66,17 @@ func TestStorageNodeReportsPreserveObservations(t *testing.T) {
 	require.False(t, signal.HasReadGap.IsSet())
 	require.False(t, signal.ReadGapAfterUnixNano.IsSet())
 	require.False(t, signal.LostParts.IsSet())
+	caches := got.Engine.Value.Caches
+	require.Equal(t, adminapi.NewOptObjectReadCacheStats(adminapi.ObjectReadCacheStats{
+		Hits: 18, Misses: 8, Evictions: 4, Bytes: 4096, Items: 10,
+	}), caches.ObjectRead)
+	require.Equal(t, adminapi.NewOptPostingCacheStats(adminapi.PostingCacheStats{
+		Hits: 12, Builds: 10, Joins: 6, Skipped: 4, ChunksVisited: 40, ChunksAvoided: 80,
+		Evictions: 2, Bytes: 16384, Items: 8,
+	}), caches.Postings)
+	require.Equal(t, adminapi.NewOptProfileSymbolCacheStats(adminapi.ProfileSymbolCacheStats{
+		Hits: 22, Misses: 14, Bytes: 32768, Items: 12,
+	}), caches.ProfileSymbols)
 
 	for _, node := range []string{"a", "b", "legacy"} {
 		forwarded, err := a.GetStorage(t.Context(), adminapi.GetStorageParams{Node: adminapi.NewOptString(node)})

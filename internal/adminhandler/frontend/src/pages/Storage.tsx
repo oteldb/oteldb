@@ -2,6 +2,7 @@ import { Alert, Col, Flex, Row, Text } from "@gravity-ui/uikit";
 import { Table } from "@gravity-ui/uikit/legacy";
 import type { ColProps } from "@gravity-ui/uikit";
 import type { TableColumnConfig } from "@gravity-ui/uikit/legacy";
+import type { ReactNode } from "react";
 import { useGetEfficiency, useGetStorage } from "../api/admin";
 import { useSelectedNode } from "../lib/node";
 import { StorageCluster } from "../components/StorageCluster";
@@ -19,11 +20,13 @@ import {
 } from "../components/ui";
 import { fmtBytes, fmtDur, fmtNum, fmtTime } from "../lib/format";
 import type {
-  CacheStats,
+  DecodeCacheStats,
   ECStats,
   EngineSignalStats,
   MaintenanceStats,
+  ObjectReadCacheStats,
   PartSyncStats,
+  PostingCacheStats,
   SignalEfficiency,
   TableStats,
   TenantEfficiency,
@@ -32,22 +35,54 @@ import type {
 
 const COL: ColProps["size"] = [12, { m: 6, xl: 4 }];
 
-function Caches({ caches }: { caches: CacheStats }) {
-  const dc = caches.decode_cache;
-  const total = dc.hits + dc.misses;
-  const rate = total ? dc.hits / total : 0;
+function LookupCache({
+  title,
+  itemLabel,
+  stats,
+}: {
+  title: string;
+  itemLabel: string;
+  stats: DecodeCacheStats | ObjectReadCacheStats;
+}) {
+  const total = stats.hits + stats.misses;
+  const rate = total ? stats.hits / total : 0;
+  const rows: [string, ReactNode][] = [
+    ["cached bytes", <Mono>{fmtBytes(stats.bytes)}</Mono>],
+    [itemLabel, <Mono>{fmtNum(stats.items)}</Mono>],
+    ["hits / misses", <Mono>{`${fmtNum(stats.hits)} / ${fmtNum(stats.misses)}`}</Mono>],
+  ];
+  if ("evictions" in stats) {
+    rows.push(["evictions", <Mono>{fmtNum(stats.evictions)}</Mono>]);
+  }
   return (
-    <Panel title="Caches" sub="decode">
+    <Panel title={title}>
       <Flex direction="column" gap="spacing-4">
-        <UsageBar label="decode hit rate" value={`${(rate * 100).toFixed(1)}%`} ratio={rate} />
-        <KV
-          rows={[
-            ["cached bytes", <Mono>{fmtBytes(dc.bytes)}</Mono>],
-            ["cached blocks", <Mono>{fmtNum(dc.items)}</Mono>],
-            ["hits / misses", <Mono>{`${fmtNum(dc.hits)} / ${fmtNum(dc.misses)}`}</Mono>],
-          ]}
+        <UsageBar
+          label="hit rate"
+          value={total ? `${(rate * 100).toFixed(1)}%` : "—"}
+          ratio={rate}
         />
+        <KV rows={rows} />
       </Flex>
+    </Panel>
+  );
+}
+
+function PostingCache({ stats }: { stats: PostingCacheStats }) {
+  return (
+    <Panel title="Posting bitmap cache">
+      <KV
+        rows={[
+          ["cached bytes", <Mono>{fmtBytes(stats.bytes)}</Mono>],
+          ["cached bitmaps", <Mono>{fmtNum(stats.items)}</Mono>],
+          ["hits", <Mono>{fmtNum(stats.hits)}</Mono>],
+          ["builds / joins", <Mono>{`${fmtNum(stats.builds)} / ${fmtNum(stats.joins)}`}</Mono>],
+          ["skipped admissions", <Mono>{fmtNum(stats.skipped)}</Mono>],
+          ["evictions", <Mono>{fmtNum(stats.evictions)}</Mono>],
+          ["chunks visited", <Mono>{fmtNum(stats.chunks_visited)}</Mono>],
+          ["chunks avoided", <Mono>{fmtNum(stats.chunks_avoided)}</Mono>],
+        ]}
+      />
     </Panel>
   );
 }
@@ -416,7 +451,11 @@ export function Storage() {
         ) : (
           <Row gap="spacing-4">
             <Col size={COL}>
-              <Caches caches={eng.caches} />
+              <LookupCache
+                title="Metrics decode cache"
+                itemLabel="cached entries"
+                stats={eng.caches.decode_cache}
+              />
             </Col>
             <Col size={COL}>
               <MaintenanceLoop m={eng.maintenance} />
@@ -424,6 +463,29 @@ export function Storage() {
             <Col size={COL}>
               <RetentionAdmission enabled={eng.reject_out_of_retention} />
             </Col>
+            {eng.caches.object_read ? (
+              <Col size={COL}>
+                <LookupCache
+                  title="Backend object-read cache"
+                  itemLabel="cached objects and pages"
+                  stats={eng.caches.object_read}
+                />
+              </Col>
+            ) : null}
+            {eng.caches.postings ? (
+              <Col size={COL}>
+                <PostingCache stats={eng.caches.postings} />
+              </Col>
+            ) : null}
+            {eng.caches.profile_symbols ? (
+              <Col size={COL}>
+                <LookupCache
+                  title="Profile symbol cache"
+                  itemLabel="cached parts"
+                  stats={eng.caches.profile_symbols}
+                />
+              </Col>
+            ) : null}
             {eng.cluster?.part_sync ? (
               <Col size={COL}>
                 <PartSync ps={eng.cluster.part_sync} />
