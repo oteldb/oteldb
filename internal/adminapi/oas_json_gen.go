@@ -437,6 +437,12 @@ func (s *CacheStats) encodeFields(e *jx.Encoder) {
 		}
 	}
 	{
+		if s.RecordDecode.Set {
+			e.FieldStart("record_decode")
+			s.RecordDecode.Encode(e)
+		}
+	}
+	{
 		if s.Postings.Set {
 			e.FieldStart("postings")
 			s.Postings.Encode(e)
@@ -450,11 +456,12 @@ func (s *CacheStats) encodeFields(e *jx.Encoder) {
 	}
 }
 
-var jsonFieldsNameOfCacheStats = [4]string{
+var jsonFieldsNameOfCacheStats = [5]string{
 	0: "decode_cache",
 	1: "object_read",
-	2: "postings",
-	3: "profile_symbols",
+	2: "record_decode",
+	3: "postings",
+	4: "profile_symbols",
 }
 
 // Decode decodes CacheStats from json.
@@ -485,6 +492,16 @@ func (s *CacheStats) Decode(d *jx.Decoder) error {
 				return nil
 			}(); err != nil {
 				return errors.Wrap(err, "decode field \"object_read\"")
+			}
+		case "record_decode":
+			if err := func() error {
+				s.RecordDecode.Reset()
+				if err := s.RecordDecode.Decode(d); err != nil {
+					return err
+				}
+				return nil
+			}(); err != nil {
+				return errors.Wrap(err, "decode field \"record_decode\"")
 			}
 		case "postings":
 			if err := func() error {
