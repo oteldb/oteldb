@@ -77,6 +77,8 @@ type Config struct {
 	MaxResultRows    int           `json:"max_result_rows" yaml:"max_result_rows"`
 	MaxResultBytes   xbytes.Bytes  `json:"max_result_bytes" yaml:"max_result_bytes"`
 	MaxExecutionTime time.Duration `json:"max_execution_time" yaml:"max_execution_time"`
+	// DisableQueryCompression disables response compression on the query APIs.
+	DisableQueryCompression bool `json:"disable_query_compression" yaml:"disable_query_compression"`
 
 	// MetricsBackend selects the storage backend serving the metrics signal:
 	// "clickhouse" (default) or "storage" (the embedded github.com/oteldb/storage engine).

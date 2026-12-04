@@ -29,6 +29,7 @@ func main() {
 
 		set := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
 		cfgPath := set.String("config", "", "Path to config (defaults to odbselect.yml)")
+		disableQueryCompression := set.Bool("disable-query-compression", false, "Disable query API response compression")
 		if err := set.Parse(os.Args[1:]); err != nil {
 			return err
 		}
@@ -37,6 +38,7 @@ func main() {
 		if err != nil {
 			return errors.Wrap(err, "load config")
 		}
+		cfg.DisableQueryCompression = cfg.DisableQueryCompression || *disableQueryCompression
 		if err := cfg.validate(); err != nil {
 			return errors.Wrap(err, "invalid config")
 		}

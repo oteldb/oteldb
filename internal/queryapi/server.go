@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/klauspost/compress/gzhttp"
 	"go.uber.org/zap"
 
 	"github.com/oteldb/oteldb/internal/httpmiddleware"
@@ -27,6 +28,8 @@ type ServerOptions struct {
 	Metrics httpmiddleware.Metrics
 	// ReadHeaderTimeout bounds how long a client may take to send its headers. Zero ⇒ 15s.
 	ReadHeaderTimeout time.Duration
+	// DisableCompression sends query responses without HTTP content coding.
+	DisableCompression bool
 }
 
 // HTTPServer wraps an ogen server into an HTTP server with the standard middleware stack: logger
@@ -53,9 +56,14 @@ func HTTPServer[
 		readHeaderTimeout = 15 * time.Second
 	}
 
+	var handler http.Handler = server
+	if !opts.DisableCompression {
+		handler = gzhttp.GzipHandler(handler)
+	}
+
 	return &http.Server{
 		Addr:              opts.Addr,
-		Handler:           httpmiddleware.Wrap(server, middlewares...),
+		Handler:           httpmiddleware.Wrap(handler, middlewares...),
 		ReadHeaderTimeout: readHeaderTimeout,
 	}
 }
