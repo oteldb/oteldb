@@ -156,6 +156,9 @@ func (e *Engine) buildPipelineNode(ctx context.Context, sel logql.Selector, stag
 		return nil, errors.Wrap(err, "create input node")
 	}
 
+	if slices.ContainsFunc(stages, isEmptyContains) {
+		stages = slices.DeleteFunc(slices.Clone(stages), isEmptyContains)
+	}
 	if p := cond.prefilter; (p == nil || p == NopProcessor) && len(stages) == 0 && !e.otelAdapter {
 		// Empty processing pipeline, get data directly from storage.
 		return input, nil

@@ -109,3 +109,22 @@ func TestProcessorNodeKeepsEveryEntry(t *testing.T) {
 		})
 	}
 }
+
+func TestEmptyContainsKeepsEveryEntry(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name   string
+		filter *logql.LineFilter
+		keeps  bool
+	}{
+		{"empty contains", &logql.LineFilter{Op: logql.OpEq}, true},
+		{"empty negative filter", &logql.LineFilter{Op: logql.OpNotEq}, false},
+		{"IP filter", &logql.LineFilter{Op: logql.OpEq, By: logql.LineFilterValue{IP: true}}, false},
+		{"with alternatives", &logql.LineFilter{Op: logql.OpEq, Or: []logql.LineFilterValue{{Value: "x"}}}, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.keeps, stageKeepsEveryEntry(tt.filter))
+		})
+	}
+}
