@@ -13,6 +13,8 @@ import (
 
 // mapEngineStats converts an embedded-storage snapshot into the admin API representation.
 func mapEngineStats(s storage.StoreStats) adminapi.EngineStats {
+	postings := s.Caches.Postings
+	symbols := s.Caches.ProfileSymbols
 	out := adminapi.EngineStats{
 		Tenants: make([]adminapi.TenantStats, 0, len(s.Tenants)),
 		Caches: adminapi.CacheStats{
@@ -22,8 +24,34 @@ func mapEngineStats(s storage.StoreStats) adminapi.EngineStats {
 				Bytes:  s.Caches.Decode.Bytes,
 				Items:  int64(s.Caches.Decode.Items),
 			},
+			Postings: adminapi.NewOptPostingCacheStats(adminapi.PostingCacheStats{
+				Hits:          postings.Hits,
+				Builds:        postings.Builds,
+				Joins:         postings.Joins,
+				Skipped:       postings.Skipped,
+				ChunksVisited: postings.ChunksVisited,
+				ChunksAvoided: postings.ChunksAvoided,
+				Evictions:     postings.Evictions,
+				Bytes:         postings.Bytes,
+				Items:         int64(postings.Items),
+			}),
+			ProfileSymbols: adminapi.NewOptProfileSymbolCacheStats(adminapi.ProfileSymbolCacheStats{
+				Hits:   symbols.Hits,
+				Misses: symbols.Misses,
+				Bytes:  symbols.Bytes,
+				Items:  int64(symbols.Items),
+			}),
 		},
 		Maintenance: mapMaintenanceStats(s.Maintenance),
+	}
+	if read := s.Caches.ObjectRead; read != nil {
+		out.Caches.ObjectRead.SetTo(adminapi.ObjectReadCacheStats{
+			Hits:      read.Hits,
+			Misses:    read.Misses,
+			Evictions: read.Evictions,
+			Bytes:     read.Bytes,
+			Items:     int64(read.Items),
+		})
 	}
 	for _, t := range s.Tenants {
 		out.Tenants = append(out.Tenants, mapTenantStats(t))

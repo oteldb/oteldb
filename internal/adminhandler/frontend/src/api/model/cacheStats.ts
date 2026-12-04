@@ -7,7 +7,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DecodeCacheStats } from './decodeCacheStats.ts';
+import type { ObjectReadCacheStats } from './objectReadCacheStats.ts';
+import type { PostingCacheStats } from './postingCacheStats.ts';
+import type { ProfileSymbolCacheStats } from './profileSymbolCacheStats.ts';
 
 export interface CacheStats {
   decode_cache: DecodeCacheStats;
+  object_read?: ObjectReadCacheStats;
+  postings?: PostingCacheStats;
+  profile_symbols?: ProfileSymbolCacheStats;
 }

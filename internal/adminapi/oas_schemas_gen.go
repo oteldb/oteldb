@@ -220,7 +220,10 @@ func (s *AdmissionStats) SetOverflowed(val int64) {
 
 // Ref: #/components/schemas/CacheStats
 type CacheStats struct {
-	DecodeCache DecodeCacheStats `json:"decode_cache"`
+	DecodeCache    DecodeCacheStats           `json:"decode_cache"`
+	ObjectRead     OptObjectReadCacheStats    `json:"object_read"`
+	Postings       OptPostingCacheStats       `json:"postings"`
+	ProfileSymbols OptProfileSymbolCacheStats `json:"profile_symbols"`
 }
 
 // GetDecodeCache returns the value of DecodeCache.
@@ -228,9 +231,39 @@ func (s *CacheStats) GetDecodeCache() DecodeCacheStats {
 	return s.DecodeCache
 }
 
+// GetObjectRead returns the value of ObjectRead.
+func (s *CacheStats) GetObjectRead() OptObjectReadCacheStats {
+	return s.ObjectRead
+}
+
+// GetPostings returns the value of Postings.
+func (s *CacheStats) GetPostings() OptPostingCacheStats {
+	return s.Postings
+}
+
+// GetProfileSymbols returns the value of ProfileSymbols.
+func (s *CacheStats) GetProfileSymbols() OptProfileSymbolCacheStats {
+	return s.ProfileSymbols
+}
+
 // SetDecodeCache sets the value of DecodeCache.
 func (s *CacheStats) SetDecodeCache(val DecodeCacheStats) {
 	s.DecodeCache = val
+}
+
+// SetObjectRead sets the value of ObjectRead.
+func (s *CacheStats) SetObjectRead(val OptObjectReadCacheStats) {
+	s.ObjectRead = val
+}
+
+// SetPostings sets the value of Postings.
+func (s *CacheStats) SetPostings(val OptPostingCacheStats) {
+	s.Postings = val
+}
+
+// SetProfileSymbols sets the value of ProfileSymbols.
+func (s *CacheStats) SetProfileSymbols(val OptProfileSymbolCacheStats) {
+	s.ProfileSymbols = val
 }
 
 // Deprecated ClickHouse storage statistics.
@@ -1944,6 +1977,69 @@ func (s *MaintenanceStats) SetLastCycleTasks(val int64) {
 	s.LastCycleTasks = val
 }
 
+// Shared backend cache of whole objects and immutable pages.
+// Ref: #/components/schemas/ObjectReadCacheStats
+type ObjectReadCacheStats struct {
+	Hits   int64 `json:"hits"`
+	Misses int64 `json:"misses"`
+	// Automatic evictions.
+	Evictions uint64 `json:"evictions"`
+	// Resident value bytes plus the metadata allowance for cached pages.
+	Bytes int64 `json:"bytes"`
+	// Cached objects and pages.
+	Items int64 `json:"items"`
+}
+
+// GetHits returns the value of Hits.
+func (s *ObjectReadCacheStats) GetHits() int64 {
+	return s.Hits
+}
+
+// GetMisses returns the value of Misses.
+func (s *ObjectReadCacheStats) GetMisses() int64 {
+	return s.Misses
+}
+
+// GetEvictions returns the value of Evictions.
+func (s *ObjectReadCacheStats) GetEvictions() uint64 {
+	return s.Evictions
+}
+
+// GetBytes returns the value of Bytes.
+func (s *ObjectReadCacheStats) GetBytes() int64 {
+	return s.Bytes
+}
+
+// GetItems returns the value of Items.
+func (s *ObjectReadCacheStats) GetItems() int64 {
+	return s.Items
+}
+
+// SetHits sets the value of Hits.
+func (s *ObjectReadCacheStats) SetHits(val int64) {
+	s.Hits = val
+}
+
+// SetMisses sets the value of Misses.
+func (s *ObjectReadCacheStats) SetMisses(val int64) {
+	s.Misses = val
+}
+
+// SetEvictions sets the value of Evictions.
+func (s *ObjectReadCacheStats) SetEvictions(val uint64) {
+	s.Evictions = val
+}
+
+// SetBytes sets the value of Bytes.
+func (s *ObjectReadCacheStats) SetBytes(val int64) {
+	s.Bytes = val
+}
+
+// SetItems sets the value of Items.
+func (s *ObjectReadCacheStats) SetItems(val int64) {
+	s.Items = val
+}
+
 // NewOptBool returns new OptBool with value set to v.
 func NewOptBool(v bool) OptBool {
 	return OptBool{
@@ -2404,6 +2500,52 @@ func (o OptInt64) Or(d int64) int64 {
 	return d
 }
 
+// NewOptObjectReadCacheStats returns new OptObjectReadCacheStats with value set to v.
+func NewOptObjectReadCacheStats(v ObjectReadCacheStats) OptObjectReadCacheStats {
+	return OptObjectReadCacheStats{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptObjectReadCacheStats is optional ObjectReadCacheStats.
+type OptObjectReadCacheStats struct {
+	Value ObjectReadCacheStats
+	Set   bool
+}
+
+// IsSet returns true if OptObjectReadCacheStats was set.
+func (o OptObjectReadCacheStats) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptObjectReadCacheStats) Reset() {
+	var v ObjectReadCacheStats
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptObjectReadCacheStats) SetTo(v ObjectReadCacheStats) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptObjectReadCacheStats) Get() (v ObjectReadCacheStats, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptObjectReadCacheStats) Or(d ObjectReadCacheStats) ObjectReadCacheStats {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
 // NewOptPartEfficiencyOtherBytes returns new OptPartEfficiencyOtherBytes with value set to v.
 func NewOptPartEfficiencyOtherBytes(v PartEfficiencyOtherBytes) OptPartEfficiencyOtherBytes {
 	return OptPartEfficiencyOtherBytes{
@@ -2490,6 +2632,98 @@ func (o OptPartSyncStats) Get() (v PartSyncStats, ok bool) {
 
 // Or returns value if set, or given parameter if does not.
 func (o OptPartSyncStats) Or(d PartSyncStats) PartSyncStats {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptPostingCacheStats returns new OptPostingCacheStats with value set to v.
+func NewOptPostingCacheStats(v PostingCacheStats) OptPostingCacheStats {
+	return OptPostingCacheStats{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptPostingCacheStats is optional PostingCacheStats.
+type OptPostingCacheStats struct {
+	Value PostingCacheStats
+	Set   bool
+}
+
+// IsSet returns true if OptPostingCacheStats was set.
+func (o OptPostingCacheStats) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptPostingCacheStats) Reset() {
+	var v PostingCacheStats
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptPostingCacheStats) SetTo(v PostingCacheStats) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptPostingCacheStats) Get() (v PostingCacheStats, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptPostingCacheStats) Or(d PostingCacheStats) PostingCacheStats {
+	if v, ok := o.Get(); ok {
+		return v
+	}
+	return d
+}
+
+// NewOptProfileSymbolCacheStats returns new OptProfileSymbolCacheStats with value set to v.
+func NewOptProfileSymbolCacheStats(v ProfileSymbolCacheStats) OptProfileSymbolCacheStats {
+	return OptProfileSymbolCacheStats{
+		Value: v,
+		Set:   true,
+	}
+}
+
+// OptProfileSymbolCacheStats is optional ProfileSymbolCacheStats.
+type OptProfileSymbolCacheStats struct {
+	Value ProfileSymbolCacheStats
+	Set   bool
+}
+
+// IsSet returns true if OptProfileSymbolCacheStats was set.
+func (o OptProfileSymbolCacheStats) IsSet() bool { return o.Set }
+
+// Reset unsets value.
+func (o *OptProfileSymbolCacheStats) Reset() {
+	var v ProfileSymbolCacheStats
+	o.Value = v
+	o.Set = false
+}
+
+// SetTo sets value to v.
+func (o *OptProfileSymbolCacheStats) SetTo(v ProfileSymbolCacheStats) {
+	o.Set = true
+	o.Value = v
+}
+
+// Get returns value and boolean that denotes whether value was set.
+func (o OptProfileSymbolCacheStats) Get() (v ProfileSymbolCacheStats, ok bool) {
+	if !o.Set {
+		return v, false
+	}
+	return o.Value, true
+}
+
+// Or returns value if set, or given parameter if does not.
+func (o OptProfileSymbolCacheStats) Or(d ProfileSymbolCacheStats) ProfileSymbolCacheStats {
 	if v, ok := o.Get(); ok {
 		return v
 	}
@@ -3037,6 +3271,162 @@ func (s *PartSyncStats) SetErrors(val int64) {
 // SetLastSync sets the value of LastSync.
 func (s *PartSyncStats) SetLastSync(val OptDateTime) {
 	s.LastSync = val
+}
+
+// Reuse and residency of exact posting bitmaps.
+// Ref: #/components/schemas/PostingCacheStats
+type PostingCacheStats struct {
+	Hits   int64 `json:"hits"`
+	Builds int64 `json:"builds"`
+	// Lookups that joined an in-flight bitmap build.
+	Joins         int64  `json:"joins"`
+	Skipped       int64  `json:"skipped"`
+	ChunksVisited int64  `json:"chunks_visited"`
+	ChunksAvoided int64  `json:"chunks_avoided"`
+	Evictions     uint64 `json:"evictions"`
+	Bytes         uint64 `json:"bytes"`
+	// Cached posting bitmaps.
+	Items int64 `json:"items"`
+}
+
+// GetHits returns the value of Hits.
+func (s *PostingCacheStats) GetHits() int64 {
+	return s.Hits
+}
+
+// GetBuilds returns the value of Builds.
+func (s *PostingCacheStats) GetBuilds() int64 {
+	return s.Builds
+}
+
+// GetJoins returns the value of Joins.
+func (s *PostingCacheStats) GetJoins() int64 {
+	return s.Joins
+}
+
+// GetSkipped returns the value of Skipped.
+func (s *PostingCacheStats) GetSkipped() int64 {
+	return s.Skipped
+}
+
+// GetChunksVisited returns the value of ChunksVisited.
+func (s *PostingCacheStats) GetChunksVisited() int64 {
+	return s.ChunksVisited
+}
+
+// GetChunksAvoided returns the value of ChunksAvoided.
+func (s *PostingCacheStats) GetChunksAvoided() int64 {
+	return s.ChunksAvoided
+}
+
+// GetEvictions returns the value of Evictions.
+func (s *PostingCacheStats) GetEvictions() uint64 {
+	return s.Evictions
+}
+
+// GetBytes returns the value of Bytes.
+func (s *PostingCacheStats) GetBytes() uint64 {
+	return s.Bytes
+}
+
+// GetItems returns the value of Items.
+func (s *PostingCacheStats) GetItems() int64 {
+	return s.Items
+}
+
+// SetHits sets the value of Hits.
+func (s *PostingCacheStats) SetHits(val int64) {
+	s.Hits = val
+}
+
+// SetBuilds sets the value of Builds.
+func (s *PostingCacheStats) SetBuilds(val int64) {
+	s.Builds = val
+}
+
+// SetJoins sets the value of Joins.
+func (s *PostingCacheStats) SetJoins(val int64) {
+	s.Joins = val
+}
+
+// SetSkipped sets the value of Skipped.
+func (s *PostingCacheStats) SetSkipped(val int64) {
+	s.Skipped = val
+}
+
+// SetChunksVisited sets the value of ChunksVisited.
+func (s *PostingCacheStats) SetChunksVisited(val int64) {
+	s.ChunksVisited = val
+}
+
+// SetChunksAvoided sets the value of ChunksAvoided.
+func (s *PostingCacheStats) SetChunksAvoided(val int64) {
+	s.ChunksAvoided = val
+}
+
+// SetEvictions sets the value of Evictions.
+func (s *PostingCacheStats) SetEvictions(val uint64) {
+	s.Evictions = val
+}
+
+// SetBytes sets the value of Bytes.
+func (s *PostingCacheStats) SetBytes(val uint64) {
+	s.Bytes = val
+}
+
+// SetItems sets the value of Items.
+func (s *PostingCacheStats) SetItems(val int64) {
+	s.Items = val
+}
+
+// Cache of decoded profile symbol tables.
+// Ref: #/components/schemas/ProfileSymbolCacheStats
+type ProfileSymbolCacheStats struct {
+	Hits   int64 `json:"hits"`
+	Misses int64 `json:"misses"`
+	Bytes  int64 `json:"bytes"`
+	// Parts with cached symbol tables.
+	Items int64 `json:"items"`
+}
+
+// GetHits returns the value of Hits.
+func (s *ProfileSymbolCacheStats) GetHits() int64 {
+	return s.Hits
+}
+
+// GetMisses returns the value of Misses.
+func (s *ProfileSymbolCacheStats) GetMisses() int64 {
+	return s.Misses
+}
+
+// GetBytes returns the value of Bytes.
+func (s *ProfileSymbolCacheStats) GetBytes() int64 {
+	return s.Bytes
+}
+
+// GetItems returns the value of Items.
+func (s *ProfileSymbolCacheStats) GetItems() int64 {
+	return s.Items
+}
+
+// SetHits sets the value of Hits.
+func (s *ProfileSymbolCacheStats) SetHits(val int64) {
+	s.Hits = val
+}
+
+// SetMisses sets the value of Misses.
+func (s *ProfileSymbolCacheStats) SetMisses(val int64) {
+	s.Misses = val
+}
+
+// SetBytes sets the value of Bytes.
+func (s *ProfileSymbolCacheStats) SetBytes(val int64) {
+	s.Bytes = val
+}
+
+// SetItems sets the value of Items.
+func (s *ProfileSymbolCacheStats) SetItems(val int64) {
+	s.Items = val
 }
 
 // Signal stored as records, and so attributable per stream. Metrics are excluded: their samples carry

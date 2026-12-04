@@ -741,6 +741,12 @@ components:
       properties:
         decode_cache:
           $ref: "#/components/schemas/DecodeCacheStats"
+        object_read:
+          $ref: "#/components/schemas/ObjectReadCacheStats"
+        postings:
+          $ref: "#/components/schemas/PostingCacheStats"
+        profile_symbols:
+          $ref: "#/components/schemas/ProfileSymbolCacheStats"
     DecodeCacheStats:
       type: object
       description: "Decoded-column cache, summed across metric engines."
@@ -763,6 +769,81 @@ components:
           type: integer
           format: int64
           description: "Cached blocks."
+    ObjectReadCacheStats:
+      type: object
+      description: "Shared backend cache of whole objects and immutable pages."
+      required: [hits, misses, evictions, bytes, items]
+      properties:
+        hits:
+          type: integer
+          format: int64
+        misses:
+          type: integer
+          format: int64
+        evictions:
+          type: integer
+          format: uint64
+          description: "Automatic evictions."
+        bytes:
+          type: integer
+          format: int64
+          description: "Resident value bytes plus the metadata allowance for cached pages."
+        items:
+          type: integer
+          format: int64
+          description: "Cached objects and pages."
+    PostingCacheStats:
+      type: object
+      description: "Reuse and residency of exact posting bitmaps."
+      required: [hits, builds, joins, skipped, chunks_visited, chunks_avoided, evictions, bytes, items]
+      properties:
+        hits:
+          type: integer
+          format: int64
+        builds:
+          type: integer
+          format: int64
+        joins:
+          type: integer
+          format: int64
+          description: "Lookups that joined an in-flight bitmap build."
+        skipped:
+          type: integer
+          format: int64
+        chunks_visited:
+          type: integer
+          format: int64
+        chunks_avoided:
+          type: integer
+          format: int64
+        evictions:
+          type: integer
+          format: uint64
+        bytes:
+          type: integer
+          format: uint64
+        items:
+          type: integer
+          format: int64
+          description: "Cached posting bitmaps."
+    ProfileSymbolCacheStats:
+      type: object
+      description: "Cache of decoded profile symbol tables."
+      required: [hits, misses, bytes, items]
+      properties:
+        hits:
+          type: integer
+          format: int64
+        misses:
+          type: integer
+          format: int64
+        bytes:
+          type: integer
+          format: int64
+        items:
+          type: integer
+          format: int64
+          description: "Parts with cached symbol tables."
     ClusterStats:
       type: object
       description: "A node-reported cluster view. Aggregate legacy members come from the first reporting node and owned is a union of compaction claims; new health and placement fields remain per-node in node_reports."

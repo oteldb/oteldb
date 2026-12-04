@@ -12,8 +12,10 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/oteldb/storage"
+	"github.com/oteldb/storage/backend"
 	"github.com/oteldb/storage/engine"
 	"github.com/oteldb/storage/signal"
+	"github.com/oteldb/storage/signal/profile"
 
 	"github.com/oteldb/oteldb/internal/adminapi"
 	"github.com/oteldb/oteldb/internal/httpmiddleware"
@@ -131,7 +133,17 @@ func TestAdmin_EngineStorage(t *testing.T) {
 				WALBytes:        512,
 			}},
 		}},
-		Caches: storage.CacheStats{Decode: engine.DecodeCacheStats{Hits: 80, Misses: 20, Bytes: 4096, Items: 7}},
+		Caches: storage.CacheStats{
+			Decode: engine.DecodeCacheStats{Hits: 80, Misses: 20, Bytes: 4096, Items: 7},
+			ObjectRead: &backend.CacheStats{
+				Hits: 14, Misses: 8, Evictions: 3, Bytes: 2048, Items: 5,
+			},
+			Postings: backend.PostingCacheStats{
+				Hits: 25, Builds: 5, Joins: 3, Skipped: 2, ChunksVisited: 24, ChunksAvoided: 120,
+				Evictions: 1, Bytes: 8192, Items: 4,
+			},
+			ProfileSymbols: profile.CacheStats{Hits: 11, Misses: 7, Bytes: 16384, Items: 6},
+		},
 		Maintenance: storage.MaintenanceStats{
 			Cycles:                 12,
 			LastCycleStartUnixNano: time.Unix(1700003600, 0).UnixNano(),
@@ -175,6 +187,16 @@ func TestAdmin_EngineStorage(t *testing.T) {
 	assert.Equal(t, int64(0), tn.Signals[0].MergeCandidates, "backlog with no candidates is the stuck state")
 	assert.Equal(t, int64(128<<20), tn.Signals[0].MergeCapBytes)
 	assert.Equal(t, int64(80), e.Caches.DecodeCache.Hits)
+	assert.Equal(t, adminapi.NewOptObjectReadCacheStats(adminapi.ObjectReadCacheStats{
+		Hits: 14, Misses: 8, Evictions: 3, Bytes: 2048, Items: 5,
+	}), e.Caches.ObjectRead)
+	assert.Equal(t, adminapi.NewOptPostingCacheStats(adminapi.PostingCacheStats{
+		Hits: 25, Builds: 5, Joins: 3, Skipped: 2, ChunksVisited: 24, ChunksAvoided: 120,
+		Evictions: 1, Bytes: 8192, Items: 4,
+	}), e.Caches.Postings)
+	assert.Equal(t, adminapi.NewOptProfileSymbolCacheStats(adminapi.ProfileSymbolCacheStats{
+		Hits: 11, Misses: 7, Bytes: 16384, Items: 6,
+	}), e.Caches.ProfileSymbols)
 	assert.Equal(t, int64(12), e.Maintenance.Cycles)
 	assert.True(t, e.Maintenance.LastCycleStart.Set)
 	assert.InDelta(t, 1.5, e.Maintenance.LastCycleDurationSeconds, 1e-9)

@@ -92,6 +92,36 @@ func addCaches(into *adminapi.CacheStats, from adminapi.CacheStats) {
 	into.DecodeCache.Misses += from.DecodeCache.Misses
 	into.DecodeCache.Bytes += from.DecodeCache.Bytes
 	into.DecodeCache.Items += from.DecodeCache.Items
+	if read, ok := from.ObjectRead.Get(); ok {
+		sum, _ := into.ObjectRead.Get()
+		sum.Hits += read.Hits
+		sum.Misses += read.Misses
+		sum.Evictions += read.Evictions
+		sum.Bytes += read.Bytes
+		sum.Items += read.Items
+		into.ObjectRead.SetTo(sum)
+	}
+	if postings, ok := from.Postings.Get(); ok {
+		sum, _ := into.Postings.Get()
+		sum.Hits += postings.Hits
+		sum.Builds += postings.Builds
+		sum.Joins += postings.Joins
+		sum.Skipped += postings.Skipped
+		sum.ChunksVisited += postings.ChunksVisited
+		sum.ChunksAvoided += postings.ChunksAvoided
+		sum.Evictions += postings.Evictions
+		sum.Bytes += postings.Bytes
+		sum.Items += postings.Items
+		into.Postings.SetTo(sum)
+	}
+	if symbols, ok := from.ProfileSymbols.Get(); ok {
+		sum, _ := into.ProfileSymbols.Get()
+		sum.Hits += symbols.Hits
+		sum.Misses += symbols.Misses
+		sum.Bytes += symbols.Bytes
+		sum.Items += symbols.Items
+		into.ProfileSymbols.SetTo(sum)
+	}
 }
 
 // addMaintenance sums the cycle counters and keeps the most recent cycle, which is the one an
