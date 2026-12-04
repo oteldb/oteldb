@@ -3,6 +3,8 @@ package lokie2e_test
 import (
 	"context"
 	"fmt"
+	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,12 +16,23 @@ import (
 	"github.com/oteldb/storage"
 	"github.com/oteldb/storage/backend/backendtest"
 	"github.com/oteldb/storage/backend/file"
+	"github.com/oteldb/storage/cluster"
+	"github.com/oteldb/storage/query/fetch"
 	"github.com/oteldb/storage/signal"
 
 	"github.com/oteldb/oteldb/integration"
 	"github.com/oteldb/oteldb/internal/lokiapi"
 	"github.com/oteldb/oteldb/internal/storagebackend"
 )
+
+type remoteLogPresenceSource struct {
+	*storage.Storage
+	remote fetch.Fetcher
+}
+
+func (s remoteLogPresenceSource) LogFetcher(...signal.TenantID) fetch.Fetcher {
+	return s.remote
+}
 
 func TestStorageBackendSelectiveFileRead(t *testing.T) {
 	t.Parallel()
@@ -109,4 +122,41 @@ func TestStorageBackendSelectiveFileRead(t *testing.T) {
 	gotStreams, ok := withEmptyFilter.Data.GetStreamsResult()
 	require.True(t, ok)
 	require.Equal(t, streams.Result, gotStreams.Result)
+
+	// No owner-visible record or stream has this ordinary label. The part-level presence Bloom
+	// must rule it out before the full-window read exceeds the 4 MiB budget.
+	peer := httptest.NewServer(cluster.NewReadHandler(func(ctx context.Context, r fetch.Request) ([]*fetch.Batch, error) {
+		it, err := store.LogFetcher(r.Tenant).Fetch(ctx, r)
+		if err != nil {
+			return nil, err
+		}
+		return fetch.Drain(ctx, it)
+	}))
+	t.Cleanup(peer.Close)
+	remote := storagebackend.NewQuery(remoteLogPresenceSource{
+		Storage: store,
+		remote:  cluster.NewRemoteFetcher(signal.Log, strings.TrimPrefix(peer.URL, "http://"), peer.Client()),
+	}).Logs()
+	split := setupDB(t, integration.TraceProvider(t), remote, remote)
+
+	request.Query = `{absent_attribute="any value"}`
+	for _, candidate := range []*lokiapi.Client{client, split} {
+		be.Reset()
+		absent, err := candidate.QueryRange(ctx, request)
+		require.NoError(t, err)
+		absentStreams, ok := absent.Data.GetStreamsResult()
+		require.True(t, ok)
+		assert.Empty(t, absentStreams.Result)
+		assert.Zero(t, be.Reads(), be.Report())
+	}
+
+	// Empty equality must still see rows where the label is missing.
+	request.Query = `{service_name="early",absent_attribute=""}`
+	request.End = lokiapi.NewOptLokiTime(asLokiTime(base + pcommon.Timestamp(2*time.Millisecond)))
+	empty, err := client.QueryRange(ctx, request)
+	require.NoError(t, err)
+	emptyStreams, ok := empty.Data.GetStreamsResult()
+	require.True(t, ok)
+	require.Len(t, emptyStreams.Result, 1)
+	assert.Len(t, emptyStreams.Result[0].Values, 3)
 }
