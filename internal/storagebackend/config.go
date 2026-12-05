@@ -84,8 +84,10 @@ type Config struct {
 	MergeMemoryBytes *xbytes.Bytes `json:"merge_memory_bytes" yaml:"merge_memory_bytes"`
 	// MergeConcurrency limits background compaction across engines. Zero uses the storage default.
 	MergeConcurrency int `json:"merge_concurrency" yaml:"merge_concurrency"`
-	// RecordVerticalMerge enables workspace-based compaction for eligible file-backed logs and traces.
+	// RecordVerticalMerge enables workspace-based compaction for eligible file-backed logs.
 	RecordVerticalMerge bool `json:"record_vertical_merge" yaml:"record_vertical_merge"`
+	// DisableTraceVerticalMerge turns off workspace-based compaction for file-backed traces.
+	DisableTraceVerticalMerge bool `json:"disable_trace_vertical_merge" yaml:"disable_trace_vertical_merge"`
 	// BuildMemoryBytes overrides total build admission without enlarging merge or flush jobs.
 	BuildMemoryBytes *xbytes.Bytes `json:"build_memory_bytes" yaml:"build_memory_bytes"`
 	// MetricFlushMemoryBytes overrides the metric flush workspace target.

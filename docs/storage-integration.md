@@ -343,9 +343,11 @@ residual for identity enumeration; they cannot be applied as stream attributes.
 - **Merge concurrency:** `storage.merge_concurrency` caps simultaneous background compactions.
   A lower cap increases the initial workspace per merge within the same shared pool. Zero uses
   the storage default. Flush and WAL sync retain their own scheduling limits.
-- **Hybrid record compaction:** `storage.record_vertical_merge` defaults to false. It enables
-  workspace-based compaction for eligible file-backed logs and traces. Output parts may use
-  manifest version 6. Upgrade all readers that share the store before enabling it.
+- **Hybrid record compaction:** Eligible file-backed traces use workspace-based compaction by
+  default. Set `storage.record_vertical_merge: true` to opt in for file-backed logs. Hybrid
+  output parts may use manifest version 6. During a rolling upgrade, set
+  `storage.disable_trace_vertical_merge: true` on upgraded writers until all readers that share
+  the store support manifest version 6.
 - **Build overlap:** `storage.build_memory_bytes` independently overrides shared flush/merge
   admission capacity. `storage.metric_flush_memory_bytes` overrides the metric flush workspace
   target. Unset values retain the library defaults derived from `merge_memory_bytes`; raising
