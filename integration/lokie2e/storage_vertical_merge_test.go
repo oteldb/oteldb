@@ -25,7 +25,7 @@ func TestStorageVerticalMerge(t *testing.T) {
 
 	ctx := t.Context()
 	backend, closeStore, err := storagebackend.Open(ctx, storagebackend.Config{
-		Backend: "file", Dir: t.TempDir(), RecordVerticalMerge: true,
+		Backend: "file", Dir: t.TempDir(), RecordVerticalMergeSignals: []string{"log"},
 	}, zap.NewNop(), &app.Telemetry{})
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, closeStore(context.Background())) })

@@ -88,7 +88,7 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/syslogreceiver v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/webhookeventreceiver v0.166.0
-	github.com/oteldb/storage v0.57.1-0.20261205114930-b5ccbc141ce8
+	github.com/oteldb/storage v0.57.1-0.20261205121704-53d617b04ebb
 	github.com/pierrec/lz4/v4 v4.1.34
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0

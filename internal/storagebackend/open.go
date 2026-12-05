@@ -40,6 +40,10 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 	if err := cfg.validate(); err != nil {
 		return nil, nil, errors.Wrap(err, "storage")
 	}
+	mergeSignals, err := parseRecordVerticalMergeSignals(cfg.RecordVerticalMergeSignals)
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "storage")
+	}
 
 	resolver, err := tenancyResolver(cfg.Policy, cfg.Tenants)
 	if err != nil {
@@ -125,6 +129,7 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 	opts = append(opts, cacheOptions(caches)...)
 
 	settings := storeOptions(cfg, caches)
+	settings.RecordVerticalMergeSignals = mergeSignals
 	store, err := storage.Open(ctx, settings, opts...)
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "open storage")
@@ -194,7 +199,6 @@ func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 		opts.MetricPressureGenerations = cfg.MetricPressureGenerations
 		opts.MergeConcurrency = cfg.MergeConcurrency
 		opts.RecordVerticalMerge = cfg.RecordVerticalMerge
-		opts.DisableTraceVerticalMerge = cfg.DisableTraceVerticalMerge
 	}
 	if cfg.MetricResidentHeadBytes != nil {
 		opts.MetricResidentHeadBytes = int64(*cfg.MetricResidentHeadBytes)
