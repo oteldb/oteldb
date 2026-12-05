@@ -23,26 +23,53 @@ import (
 // prefilters must trim them first.
 func Literals(pattern string) iter.Seq[string] {
 	return func(yield func(string) bool) {
-		re, err := syntax.Parse(pattern, syntax.Perl)
-		if err != nil {
-			return
+		for lit := range BoundedLiterals(pattern) {
+			if !yield(lit.Text) {
+				return
+			}
 		}
-		yieldLiterals(re.Simplify(), yield)
 	}
 }
 
-func yieldLiterals(re *syntax.Regexp, yield func(string) bool) bool {
+// Literal is a required substring and the edges at which the regexp prevents extending a word.
+type Literal struct {
+	Text                    string
+	LeftPinned, RightPinned bool
+}
+
+// BoundedLiterals extracts the same required literals as Literals, preserving adjacent
+// word boundaries and text or line anchors for whole-word index hints.
+func BoundedLiterals(pattern string) iter.Seq[Literal] {
+	return func(yield func(Literal) bool) {
+		re, err := syntax.Parse(pattern, syntax.Perl)
+		if err == nil {
+			yieldLiterals(re.Simplify(), false, false, yield)
+		}
+	}
+}
+
+func yieldLiterals(re *syntax.Regexp, left, right bool, yield func(Literal) bool) bool {
 	switch re.Op {
 	case syntax.OpLiteral:
 		if re.Flags&syntax.FoldCase != 0 {
 			return true
 		}
-		return yield(string(re.Rune))
+		return yield(Literal{Text: string(re.Rune), LeftPinned: left, RightPinned: right})
 	case syntax.OpCapture:
-		return yieldLiterals(re.Sub[0], yield)
+		return yieldLiterals(re.Sub[0], left, right, yield)
 	case syntax.OpConcat:
-		for _, sub := range re.Sub {
-			if !yieldLiterals(sub, yield) {
+		last := len(re.Sub) - 1
+		for i, sub := range re.Sub {
+			l, r := left, right
+			if i > 0 {
+				op := re.Sub[i-1].Op
+				l = op == syntax.OpWordBoundary || op == syntax.OpBeginText || op == syntax.OpBeginLine
+			}
+			if i < last {
+				op := re.Sub[i+1].Op
+				r = op == syntax.OpWordBoundary || op == syntax.OpEndText || op == syntax.OpEndLine
+			}
+			if !yieldLiterals(sub, l, r, yield) {
 				return false
 			}
 		}

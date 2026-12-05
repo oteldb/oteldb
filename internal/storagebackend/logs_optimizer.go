@@ -14,23 +14,9 @@ import (
 	"github.com/oteldb/oteldb/internal/xregexp"
 )
 
-// LogQLOptimizer offloads LogQL line filters to the storage fetch layer for the embedded backend.
-//
-// The leading positive substring filters (`|= "x"`) of a pipeline are pushed into the log fetch as
-// body conditions, so the storage drops non-matching records before they are materialized into
-// entries with label sets — the expensive part of the scan. The conditions carry an exact contains
-// Match, so the result is identical to evaluating the filter in the engine (the engine still applies
-// the full pipeline on the surviving entries, so the offload only ever skips work).
-//
-// The condition also carries a bloom token hint ([bloom.SafeTokens]) so the storage can prune whole
-// parts before scanning. The body bloom is word-tokenized, so the hint keeps only the interior whole
-// tokens of the filter literal and drops its edge tokens, which a sub-word substring match may glue
-// into a larger token (e.g. `|= "GET"` matching "xGETy"). A single-word literal therefore yields no
-// hint (no pruning, but no false negatives), preserving the fetch contract's no-false-negatives
-// guarantee while still pruning on multi-word literals.
-//
-// Add it to a LogQL engine's optimizers when the querier is a storage [LogQuerier]; it is a no-op
-// for any other node type.
+// LogQLOptimizer pushes eligible body and attribute filters to the storage fetch. Exact filters
+// reduce materialization on both embedded and split storage. Required whole-word literals also
+// allow the body Bloom to prune parts.
 type LogQLOptimizer struct{}
 
 var _ logqlengine.Optimizer = (*LogQLOptimizer)(nil)
@@ -161,7 +147,9 @@ func (o *LogQLOptimizer) optimizePipeline(n logqlengine.PipelineNode) {
 	if !ok {
 		return
 	}
-	sn.conditions = lineFilterConditions(pn.Pipeline, !pn.EnableOTELAdapter)
+	if !pn.EnableOTELAdapter {
+		sn.conditions = lineFilterConditions(pn.Pipeline)
+	}
 	sn.pipelineLabels = labelFilterMatchers(pn.Pipeline)
 	sn.preparedPipeline = preparePipelineSelector(sn.pipelineLabels)
 }
@@ -203,12 +191,12 @@ func appendLabelMatchers(dst []logql.LabelMatcher, pred logql.LabelPredicate) []
 // lineFilterConditions builds storage fetch conditions from the leading offloadable line filters of
 // a pipeline. It stops at the first stage that may rewrite the line, after which earlier-derived
 // conditions no longer hold for the modified line.
-func lineFilterConditions(pipeline []logql.PipelineStage, finiteSets bool) (conds []fetch.Condition) {
+func lineFilterConditions(pipeline []logql.PipelineStage) (conds []fetch.Condition) {
 stageLoop:
 	for _, stage := range pipeline {
 		switch stage := stage.(type) {
 		case *logql.LineFilter:
-			c, ok := lineFilterCondition(stage, finiteSets)
+			c, ok := lineFilterCondition(stage)
 			if !ok {
 				continue
 			}
@@ -220,62 +208,58 @@ stageLoop:
 			*logql.LabelFilter,
 			*logql.LabelFormatExpr,
 			*logql.DropLabelsExpr,
-			*logql.KeepLabelsExpr,
-			*logql.DistinctFilter:
+			*logql.KeepLabelsExpr:
 			// These stages parse or filter labels but do not rewrite the line; keep scanning.
 		default:
-			// A stage that may rewrite the line (e.g. line_format): later filters see a
-			// different line, so stop offloading here.
+			// A stage can rewrite the line or depend on earlier rows, as distinct does.
 			break stageLoop
 		}
 	}
 	return conds
 }
 
-// lineFilterCondition lowers a positive line filter to a body fetch condition. A substring filter
-// (`|= "x"`) becomes an exact contains Match plus a safe token hint. A regexp filter (`|~ "re"`)
-// carries an exact set for a supported whole-text finite pattern, otherwise a token hint from
-// required literals. Negated, IP, and multi-value (`or`) filters stay with the engine.
-func lineFilterCondition(lf *logql.LineFilter, finiteSets bool) (fetch.Condition, bool) {
+// lineFilterCondition lowers a substring or regexp filter to an exact body comparison.
+// Positive filters also carry safe Bloom hints from required literals when available.
+func lineFilterCondition(lf *logql.LineFilter) (fetch.Condition, bool) {
 	if len(lf.Or) > 0 || lf.By.IP {
 		return fetch.Condition{}, false
 	}
 
+	text := &fetch.TextPredicate{Value: lf.By.Value}
+	condition := fetch.Condition{Column: siglog.ColBody, PhysicalColumn: true, Text: text}
 	switch lf.Op {
-	case logql.OpEq:
-		needle := []byte(lf.By.Value)
-		if len(needle) == 0 {
+	case logql.OpEq, logql.OpNotEq:
+		if lf.Op == logql.OpEq && lf.By.Value == "" {
 			return fetch.Condition{}, false
 		}
-		return fetch.Condition{
-			Column: siglog.ColBody,
-			Match:  func(v signal.Value) bool { return bytes.Contains(valueBytes(v), needle) },
-			// `|=` is an unanchored substring match, so both edges are unpinned.
-			Tokens: bloom.SafeTokens(nil, needle, false, false),
-		}, true
-	case logql.OpRe:
+		text.Op, text.Negate = fetch.TextContains, lf.Op == logql.OpNotEq
+		needle := []byte(lf.By.Value)
+		condition.Match = func(v signal.Value) bool { return bytes.Contains(valueBytes(v), needle) != text.Negate }
+		if !text.Negate {
+			// Substring matching leaves both edges unpinned.
+			condition.Tokens = bloom.SafeTokens(nil, needle, false, false)
+		}
+	case logql.OpRe, logql.OpNotRe:
 		re := lf.By.Re
 		if re == nil {
 			return fetch.Condition{}, false
 		}
-		condition := fetch.Condition{
-			Column: siglog.ColBody,
-			Match:  func(v signal.Value) bool { return re.Match(valueBytes(v)) },
-		}
-		if finiteSets {
+		text.Op, text.Value, text.Negate = fetch.TextRegexp, re.String(), lf.Op == logql.OpNotRe
+		condition.Match = func(v signal.Value) bool { return re.Match(valueBytes(v)) != text.Negate }
+		if !text.Negate {
 			condition.AnyEqual = finiteRegexpValues(re.String())
+			if len(condition.AnyEqual) > 0 {
+				// This finite language is already enforced by the peer's equality set.
+				condition.Text = nil
+			}
+			for lit := range xregexp.BoundedLiterals(re.String()) {
+				condition.Tokens = bloom.SafeTokens(condition.Tokens, []byte(lit.Text), lit.LeftPinned, lit.RightPinned)
+			}
 		}
-		for lit := range xregexp.Literals(lf.By.Value) {
-			condition.Tokens = bloom.SafeTokens(condition.Tokens, []byte(lit), false, false)
-		}
-		if len(condition.Tokens) == 0 && len(condition.AnyEqual) == 0 {
-			// No prunable literal: leave the regexp to the engine rather than eval it twice.
-			return fetch.Condition{}, false
-		}
-		return condition, true
 	default:
 		return fetch.Condition{}, false
 	}
+	return condition, true
 }
 
 // valueBytes returns the raw bytes of a string/bytes column value.

@@ -420,9 +420,12 @@ func (n *logStreamNode) streamFilters(ctx context.Context, lo, hi int64) (matche
 			if isFixedLogColumn(c.rawKey) {
 				continue
 			}
-			// A per-record attribute: drop non-matching records at the fetch layer. Match only (no
-			// bloom Equal hint): a typed value token could wrongly part-prune.
-			conditions = append(conditions, fetch.Condition{Column: c.rawKey, Match: match})
+			if label == logstorage.LabelServiceName && matches("") != matches(logstorage.DefaultServiceName) {
+				// The owner cannot distinguish an absent service name from an explicit null.
+				conditions = append(conditions, fetch.Condition{Column: c.rawKey, Match: match})
+			} else {
+				conditions = appendAttributeConditions(conditions, c.rawKey, ms)
+			}
 		default:
 			// Mixed scope (resource on some streams, record on others) can't be pushed soundly as
 			// either a Matcher or a Condition: leave it to matchSelector.
@@ -564,6 +567,7 @@ type preparedMatcher struct {
 	// level marks a severity-derived label, tested once here rather than per record.
 	level        bool
 	regexpMatch  func(string) bool
+	regexpText   string
 	stringValues [][]byte
 }
 
@@ -607,7 +611,7 @@ func prepareSelector(matchers []logql.LabelMatcher) preparedSelector {
 		}
 		if re != nil {
 			prepared := xregexp.NewMatcher(re)
-			p.regexpMatch = prepared.MatchString
+			p.regexpMatch, p.regexpText = prepared.MatchString, re.String()
 			if m.Op == logql.OpRe && !p.level {
 				p.stringValues = stringValues(prepared.Values())
 			}
@@ -673,12 +677,35 @@ func preparePipelineSelector(matchers []logql.LabelMatcher) preparedSelector {
 		if err != nil {
 			continue
 		}
-		p.regexpMatch = prepared.MatchString
+		p.regexpMatch, p.regexpText = prepared.MatchString, "^(?s:"+m.Value+")$"
 		if m.Op == logql.OpRe {
-			p.stringValues = finiteRegexpValues("^(?s:" + m.Value + ")$")
+			p.stringValues = finiteRegexpValues(p.regexpText)
 		}
 	}
 	return out
+}
+
+// appendAttributeConditions preserves the label set's typed rendering. The part Bloom uses a
+// different rendering for some values, so these predicates are applied at row level.
+func appendAttributeConditions(dst []fetch.Condition, key string, matchers preparedSelector) []fetch.Condition {
+	for _, m := range matchers {
+		text := &fetch.TextPredicate{Attribute: true}
+		switch m.Op {
+		case logql.OpEq, logql.OpNotEq:
+			text.Op, text.Value, text.Negate = fetch.TextEqual, m.Value, m.Op == logql.OpNotEq
+		case logql.OpRe, logql.OpNotRe:
+			if m.regexpMatch == nil {
+				continue
+			}
+			text.Op, text.Value, text.Negate = fetch.TextRegexp, m.regexpText, m.Op == logql.OpNotRe
+		default:
+			continue
+		}
+		dst = append(dst, fetch.Condition{Column: key, Text: text, Match: func(v signal.Value) bool {
+			return m.matches(labelValueString(v))
+		}})
+	}
+	return dst
 }
 
 // LabelNames implements [logstorage.Querier]. It returns the distinct label names of the streams

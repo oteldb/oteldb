@@ -73,17 +73,19 @@ func TestLogQLOptimizerEquivalence(t *testing.T) {
 
 	for _, query := range []string{
 		`{service_name="api"}`,
-		`{service_name="api"} |= "GET"`,                                   // offloaded: positive substring
-		`{service_name="api"} |= "GET" |= "404"`,                          // two offloaded filters (AND)
-		`{service_name="api"} != "GET"`,                                   // not offloaded (negated)
-		`{service_name="api"} |~ "GET|POST"`,                              // not offloaded (regexp)
+		`{service_name="api"} |= "GET"`,                        // offloaded: positive substring
+		`{service_name="api"} |= "GET" |= "404"`,               // two offloaded filters (AND)
+		`{service_name="api"} != "GET"`,                        // negated substring
+		`{service_name="api"} |~ "GET|POST"`,                   // regexp without a required literal
+		`{service_name="api"} | distinct http_method |= "404"`, // distinct sees the earlier GET row
+		`{service_name="api"} !~ "GET|POST"`,
 		`{service_name="api"} |= "GET" != "404"`,                          // mixed
 		`count_over_time({service_name="api"} |= "GET" [1h])`,             // metric query with offloaded filter
 		`{service_name="api"} | level = "error"`,                          // offloaded: clean record-attr label filter
 		`{service_name="api"} |= "GET" | level = "info"`,                  // line filter + label filter, both offloaded
 		`{service_name="api"} | level = "error" | level = "info"`,         // contradictory (empty), offloaded
 		`{service_name="api"} | http_method = "GET"`,                      // dotted label filter, offloaded via LogKeys
-		`{service_name="api"} | level != "info"`,                          // negated label filter, not offloaded
+		`{service_name="api"} | level != "info"`,                          // negated label filter
 		`{service_name="api"} | label_format dummy="x" | level = "error"`, // label_format before: not offloaded
 		`{service_name="api"} | logfmt | level = "error"`,                 // parser before: must NOT offload (parsed field)
 		`{service_name="api"} | json | level = "debug"`,                   // parsed level=debug, must NOT offload stored level
