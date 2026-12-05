@@ -5,6 +5,7 @@ import (
 
 	"github.com/go-faster/errors"
 	"github.com/oteldb/storage"
+	"github.com/oteldb/storage/signal"
 
 	"github.com/oteldb/oteldb/internal/xbytes"
 )
@@ -84,9 +85,12 @@ type Config struct {
 	MergeMemoryBytes *xbytes.Bytes `json:"merge_memory_bytes" yaml:"merge_memory_bytes"`
 	// MergeConcurrency limits background compaction across engines. Zero uses the storage default.
 	MergeConcurrency int `json:"merge_concurrency" yaml:"merge_concurrency"`
-	// RecordVerticalMerge enables workspace-based compaction for eligible file-backed logs.
+	// RecordVerticalMergeSignals selects log, trace, and exemplar compaction on file backends.
+	// An omitted list uses the trace default and the legacy switches. An empty list disables it.
+	RecordVerticalMergeSignals []string `json:"record_vertical_merge_signals" yaml:"record_vertical_merge_signals"`
+	// RecordVerticalMerge is the legacy log switch for an omitted signal list.
 	RecordVerticalMerge bool `json:"record_vertical_merge" yaml:"record_vertical_merge"`
-	// DisableTraceVerticalMerge turns off workspace-based compaction for file-backed traces.
+	// DisableTraceVerticalMerge is the legacy trace opt-out for an omitted signal list.
 	DisableTraceVerticalMerge bool `json:"disable_trace_vertical_merge" yaml:"disable_trace_vertical_merge"`
 	// BuildMemoryBytes overrides total build admission without enlarging merge or flush jobs.
 	BuildMemoryBytes *xbytes.Bytes `json:"build_memory_bytes" yaml:"build_memory_bytes"`
@@ -196,6 +200,21 @@ func walSyncMode(value string) (storage.WALSyncMode, bool) {
 	default:
 		return storage.WALSyncNone, false
 	}
+}
+
+func parseRecordVerticalMergeSignals(names []string) ([]signal.Signal, error) {
+	if names == nil {
+		return nil, nil
+	}
+	signals := make([]signal.Signal, 0, len(names))
+	for _, name := range names {
+		sig, err := signal.ParseSignal(name)
+		if err != nil {
+			return nil, errors.Wrap(err, "record_vertical_merge_signals")
+		}
+		signals = append(signals, sig)
+	}
+	return signals, nil
 }
 
 // validate reports a byte setting that arrived negative. Every one of these reads a negative as
