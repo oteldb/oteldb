@@ -33,6 +33,8 @@ func FuzzLineRegexpHints(f *testing.F) {
 		{`(?i:foo) bar baz`, "xFOO bar bazY"},
 		{`(?m)^foo$`, "before\nfoo\nafter"},
 		{`^(|foo)$`, ""},
+		{`\b(foo)\b`, "foo-bar"},
+		{`\b(foo)\b`, "_foo-bar"},
 	} {
 		f.Add(seed[0], seed[1])
 	}
@@ -44,7 +46,7 @@ func FuzzLineRegexpHints(f *testing.F) {
 		condition, ok := lineFilterCondition(&logql.LineFilter{
 			Op: logql.OpRe,
 			By: logql.LineFilterValue{Value: pattern, Re: re},
-		}, true)
+		})
 		if !ok {
 			return
 		}
@@ -72,9 +74,11 @@ func TestFiniteLineRegexpHints(t *testing.T) {
 		tokens        [][]byte
 	}{
 		{name: "alternation", pattern: `^(foo|bar)$`, values: []string{"bar", "foo"}},
-		{name: "singleton", pattern: `^foo$`, values: []string{"foo"}},
+		{name: "singleton", pattern: `^foo$`, values: []string{"foo"}, tokens: [][]byte{[]byte("foo")}},
 		{name: "empty", pattern: `^$`, values: []string{""}},
-		{name: "retain_tokens", pattern: `^foo bar baz$`, values: []string{"foo bar baz"}, tokens: [][]byte{[]byte("bar")}},
+		{name: "retain_tokens", pattern: `^foo bar baz$`, values: []string{"foo bar baz"}, tokens: [][]byte{[]byte("foo"), []byte("bar"), []byte("baz")}},
+		{name: "word_boundaries", pattern: `\b(foo)\b`, tokens: [][]byte{[]byte("foo")}},
+		{name: "quoted_word", pattern: `"foo"`, tokens: [][]byte{[]byte("foo")}},
 		{name: "unanchored", pattern: `foo|bar`},
 		{name: "partial_anchor", pattern: `^foo|bar$`},
 		{name: "folded", pattern: `(?i)^(foo|bar)$`},
@@ -86,7 +90,7 @@ func TestFiniteLineRegexpHints(t *testing.T) {
 			query, err := engine.NewQuery(t.Context(), fmt.Sprintf(`{job="api"} |~ %q`, tt.pattern))
 			require.NoError(t, err)
 			node := query.(*logqlengine.LogQuery).Root.(*logqlengine.ProcessorNode).Input.(*logStreamNode)
-			if tt.values == nil {
+			if tt.adapter {
 				require.Empty(t, node.conditions)
 				return
 			}
@@ -94,6 +98,9 @@ func TestFiniteLineRegexpHints(t *testing.T) {
 			require.Equal(t, fetch.AnyEqualStrings(tt.values), node.conditions[0].AnyEqual)
 			require.Equal(t, tt.tokens, node.conditions[0].Tokens)
 			require.Nil(t, node.conditions[0].Equal, "regexp Match remains authoritative")
+			if tt.values == nil {
+				require.NotNil(t, node.conditions[0].Text, "regexps without hints still execute at the owner")
+			}
 		})
 	}
 }
