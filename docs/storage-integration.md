@@ -346,8 +346,8 @@ residual for identity enumeration; they cannot be applied as stream attributes.
 - **Hybrid record compaction:** `storage.record_vertical_merge_signals` selects eligible
   file-backed signals. Supported values are `log`, `trace`, and `exemplar`. For example,
   `storage.record_vertical_merge_signals: [trace, log]` enables traces and logs. Omitting the
-  list enables traces by default and honors the legacy `record_vertical_merge` and
-  `disable_trace_vertical_merge` switches. An explicit list takes precedence. Set it to
+  list enables traces by default and honors the legacy `record_vertical_merge` log switch.
+  An explicit list takes precedence. Set it to
   `[]` on upgraded writers during a rolling upgrade until all shared readers support manifest
   version 6.
 - **Build overlap:** `storage.build_memory_bytes` independently overrides shared flush/merge

@@ -1,6 +1,7 @@
 package storagebackend
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/go-faster/yaml"
@@ -37,4 +38,13 @@ func TestRecordVerticalMergeSignalsConfig(t *testing.T) {
 
 	_, err := parseRecordVerticalMergeSignals([]string{"trcae"})
 	require.ErrorContains(t, err, "record_vertical_merge_signals")
+}
+
+func TestRemovedTraceMergeOptOutConfig(t *testing.T) {
+	t.Parallel()
+
+	const message = "disable_trace_vertical_merge was removed; set record_vertical_merge_signals"
+	var cfg Config
+	require.ErrorContains(t, yaml.Unmarshal([]byte("disable_trace_vertical_merge: true"), &cfg), message)
+	require.ErrorContains(t, json.Unmarshal([]byte(`{"disable_trace_vertical_merge":true}`), &cfg), message)
 }
