@@ -1,0 +1,2670 @@
+{
+  "title": "oteldb · Storage engine health",
+  "uid": "oteldb-storage-health",
+  "schemaVersion": 41,
+  "version": 1,
+  "description": "Compaction, memory admission, head and WAL progress, and read and cache health for native oteldb storage.",
+  "tags": [
+    "oteldb",
+    "storage",
+    "operations"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "ds",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "current": {}
+      },
+      {
+        "name": "node_label",
+        "label": "Node label",
+        "type": "custom",
+        "query": "host.name,host_name,instance",
+        "multi": false,
+        "includeAll": false,
+        "current": {
+          "text": "host.name",
+          "value": "host.name"
+        },
+        "options": [
+          {
+            "text": "host.name",
+            "value": "host.name",
+            "selected": true
+          },
+          {
+            "text": "host_name",
+            "value": "host_name",
+            "selected": false
+          },
+          {
+            "text": "instance",
+            "value": "instance",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "name": "node",
+        "label": "Node",
+        "description": "OTLP host.name, or choose the scraped node label.",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${ds}"
+        },
+        "definition": "label_values(${node_label:raw})",
+        "query": {
+          "qryType": 1,
+          "query": "label_values(${node_label:raw})",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "tenant",
+        "label": "Tenant",
+        "description": "Public storage tenant ID; local shards are rolled up in engine views.",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${ds}"
+        },
+        "definition": "label_values({__name__=~\"storage\\\\.tenant\\\\.head\\\\.items|storage_tenant_head_items\",\"${node_label:raw}\"=~\"${node:regex}\"},tenant)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"storage\\\\.tenant\\\\.head\\\\.items|storage_tenant_head_items\",\"${node_label:raw}\"=~\"${node:regex}\"},tenant)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "signal",
+        "label": "Signal",
+        "description": "Telemetry signal held by the selected tenant and node.",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${ds}"
+        },
+        "definition": "label_values({__name__=~\"storage\\\\.tenant\\\\.head\\\\.items|storage_tenant_head_items\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\"},signal)",
+        "query": {
+          "qryType": 1,
+          "query": "label_values({__name__=~\"storage\\\\.tenant\\\\.head\\\\.items|storage_tenant_head_items\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\"},signal)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Compaction and retention",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Merge backlog and next candidates",
+      "description": "Backlog counts unsealed parts. Candidates are the input width of the next plan. Candidate values are omitted if retention sizing failed in the latest maintenance pass.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.parts|storage_tenant_engine_parts\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"backlog\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} backlog",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.parts|storage_tenant_engine_parts\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"candidates\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} next inputs",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Parts and sealed parts",
+      "description": "A sealed part has reached the disk-size threshold and is excluded from ordinary merges.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 1,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.parts|storage_tenant_engine_parts\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"total\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} parts",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.parts|storage_tenant_engine_parts\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"sealed\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} sealed",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Merge completions, deferrals, and backoff",
+      "description": "Completed merges and retention publications, memory deferrals, precedence guards, and discarded or parked ordinary rewrites.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.total|storage_merge_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} completed",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.deferred|storage_merge_deferred_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} deferred",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.order_deferred|storage_merge_order_deferred_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} ordering",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.rewrite_backoff|storage_merge_rewrite_backoff_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} backoff",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "E",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.non_reducing|storage_merge_non_reducing_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} non-reducing",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Early stops and output seals",
+      "description": "Early stops abort a non-reducing attempt; seals finish an output early at the disk, resident or open-writer limit.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 9,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal, limit) (rate({__name__=~\"storage\\\\.merge\\\\.early_stop|storage_merge_early_stop_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} stop {{limit}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal, limit) (rate({__name__=~\"storage\\\\.merge\\\\.record\\\\.seals|storage_merge_record_seals_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} seal {{limit}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Merge output, discarded writes, and spill",
+      "description": "Published compressed bytes, discarded output, and temporary row-order tape writes from vertical compaction. The disk page cache and WAL are separate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.bytes_in|storage_merge_bytes_in_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} input",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.bytes_out|storage_merge_bytes_out_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} output",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.discarded_bytes|storage_merge_discarded_bytes_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} discarded",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "D",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.record\\\\.spill_bytes|storage_merge_record_spill_bytes_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} order tape",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Merge write amplification",
+      "description": "Published merge output divided by fresh flush output over the same window. Idle windows without flushes have no ratio.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 17,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.bytes_out|storage_merge_bytes_out_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])) / (sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.flush\\\\.bytes|storage_flush_bytes_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Parts consumed and produced",
+      "description": "Part flow per second. Inputs can include expired parts removed by retention.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.parts_in_sum|storage_merge_parts_in_sum\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} taken",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.parts_out_sum|storage_merge_parts_out_sum\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} produced",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Merge latency p95",
+      "description": "Wall time of completed merges. Admission waits and rejected plans appear in the next row.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 25,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.duration_bucket|storage_merge_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "title": "Memory admission and concurrency",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 33,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Merge builders and scheduler slots",
+      "description": "Node-wide active record and metric sample merge builds versus the configured background scheduler limit. A free slot still needs disjoint inputs and an independent memory grant.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\") ({__name__=~\"storage\\\\.merge\\\\.builds\\\\.active|storage_merge_builds_active\",\"${node_label:raw}\"=~\"${node:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} active builds",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "max by (\"${node_label:raw}\") ({__name__=~\"storage\\\\.merge\\\\.concurrency\\\\.limit|storage_merge_concurrency_limit\",\"${node_label:raw}\"=~\"${node:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} slot ceiling",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Jobs admitted per record merge turn",
+      "description": "One means serial execution. Two means two independent part groups were admitted together.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 34,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.record\\\\.batch_size_sum|storage_merge_record_batch_size_sum\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])) / (sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.merge\\\\.record\\\\.batch_size_count|storage_merge_record_batch_size_count\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Memory pool used and limits",
+      "description": "Process-wide reservations and their ceilings. The merge pool is inside the build pool. query_default is a per-request ceiling and has no used series.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", pool, state) ({__name__=~\"storage\\\\.memory\\\\.pool\\\\.bytes|storage_memory_pool_bytes\",\"${node_label:raw}\"=~\"${node:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{pool}} {{state}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Pool utilization",
+      "description": "Current charged reservations divided by their respective ceilings. Values above 100% identify admission overshoot; the pools can overlap.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 42,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", pool) ({__name__=~\"storage\\\\.memory\\\\.pool\\\\.bytes|storage_memory_pool_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"used\"}) / (max by (\"${node_label:raw}\", pool) ({__name__=~\"storage\\\\.memory\\\\.pool\\\\.bytes|storage_memory_pool_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"limit\"}) > 0)",
+          "legendFormat": "{{${node_label:raw}}} {{pool}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Record plan decisions",
+      "description": "Plan-over-limit failures happen before reservation. Pool refusals, missing disjoint work, and disk refusals are recorded separately. Geometric retries count as separate plans.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal, mode, reason) (rate({__name__=~\"storage\\\\.merge\\\\.record\\\\.decisions|storage_merge_record_decisions_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} {{mode}} {{reason}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Record merge workspace p95",
+      "description": "Planned workspace includes readers, encoders and writers. Final horizontal grant can grow. The horizontal writer peak excludes readers and encoders; the vertical peak covers one column pass.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 50,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, tenant, signal, mode, measurement) (rate({__name__=~\"storage\\\\.merge\\\\.record\\\\.workspace\\\\.bytes_bucket|storage_merge_record_workspace_bytes_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} {{mode}} {{measurement}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Node admission waits",
+      "description": "p95 of blocked admissions, grouped by the process pool and its competing operation.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 58,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, pool, operation) (rate({__name__=~\"storage\\\\.memory\\\\.admission\\\\.wait\\\\.duration_bucket|storage_memory_admission_wait_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{pool}} {{operation}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 18,
+      "type": "timeseries",
+      "title": "Pool refusals and slow waits",
+      "description": "Queue contention and pre-worker refusals across all tenants of the selected node.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 58,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", pool) (rate({__name__=~\"storage\\\\.merge\\\\.admission_refused|storage_merge_admission_refused_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{pool}} refusal",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", pool, operation) (rate({__name__=~\"storage\\\\.memory\\\\.admission\\\\.slow_waits|storage_memory_admission_slow_waits_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{pool}} {{operation}} slow",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 19,
+      "title": "Ingestion, heads, flushes and WAL",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 66,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 20,
+      "type": "timeseries",
+      "title": "Ingested and rejected items by tenant",
+      "description": "Cumulative admission counters turned into rates. This panel combines signals for each tenant.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 67,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, outcome) (rate({__name__=~\"storage\\\\.tenant\\\\.ingest\\\\.items|storage_tenant_ingest_items_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{outcome}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 21,
+      "type": "timeseries",
+      "title": "Ingested items by signal",
+      "description": "Existing node-wide ingest metric. Signal filtering applies to this panel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 67,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", signal) (rate({__name__=~\"storage\\\\.ingest\\\\.accepted|storage_ingest_accepted_total\",\"${node_label:raw}\"=~\"${node:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 22,
+      "type": "timeseries",
+      "title": "Head and identity bytes",
+      "description": "Buffered head data and identity index sizing per tenant and signal. These may account for overlapping state.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 75,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.bytes|storage_tenant_engine_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"head\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} head",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.bytes|storage_tenant_engine_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"identity\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} identities",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 23,
+      "type": "timeseries",
+      "title": "Buffered head items",
+      "description": "Items buffered in active or frozen heads. Rising values with a declining flush rate indicate flush debt.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 75,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.head\\\\.items|storage_tenant_head_items\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 24,
+      "type": "timeseries",
+      "title": "Flush throughput",
+      "description": "Published part bytes per second, before merge rewrites.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 83,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "Bps",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.flush\\\\.bytes|storage_flush_bytes_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 25,
+      "type": "timeseries",
+      "title": "Flush latency p95",
+      "description": "End-to-end wall time for a published head flush.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 83,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, tenant, signal) (rate({__name__=~\"storage\\\\.flush\\\\.duration_bucket|storage_flush_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 26,
+      "type": "timeseries",
+      "title": "Metric head write phases p95",
+      "description": "Node-wide breakdown of metric ingestion and head publication phases, including WAL phases.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 91,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, phase) (rate({__name__=~\"storage\\\\.flush\\\\.head_phase_bucket|storage_flush_head_phase_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{phase}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 27,
+      "type": "timeseries",
+      "title": "WAL bytes held",
+      "description": "Bytes held in WAL segments pending checkpoint or reclaim.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 91,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.bytes|storage_tenant_engine_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"wal\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} ",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 28,
+      "type": "timeseries",
+      "title": "WAL segments",
+      "description": "Current number of WAL segments per local tenant and signal.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 99,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.wal\\\\.segments|storage_tenant_wal_segments\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 29,
+      "type": "timeseries",
+      "title": "WAL fsync latency p95",
+      "description": "Node-wide latency of synchronous and periodic segment fsync calls. An unset sync policy can leave this panel empty.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 99,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le) (rate({__name__=~\"storage\\\\.wal\\\\.fsync\\\\.duration_bucket|storage_wal_fsync_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 30,
+      "type": "timeseries",
+      "title": "WAL appends, fsyncs, and rotations",
+      "description": "Node-wide WAL activity across signals.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 107,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.wal\\\\.appends|storage_wal_appends_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} appends",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.wal\\\\.fsyncs|storage_wal_fsyncs_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} fsyncs",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.wal\\\\.rotations|storage_wal_rotations_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} rotations",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 31,
+      "type": "timeseries",
+      "title": "Oldest head age",
+      "description": "Age of the oldest buffered head per node and signal. This aggregate includes all local tenants.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 107,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (\"${node_label:raw}\", signal) ({__name__=~\"storage\\\\.head\\\\.age|storage_head_age_seconds\",\"${node_label:raw}\"=~\"${node:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Metric flush build workers and jobs",
+      "description": "Mean worker concurrency and planned jobs per metric flush attempt. These instruments are node-wide.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 115,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.flush\\\\.build\\\\.workers_sum|storage_flush_build_workers_sum\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])) / (sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.flush\\\\.build\\\\.workers_count|storage_flush_build_workers_count\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{${node_label:raw}}} admitted workers",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.flush\\\\.build\\\\.jobs_sum|storage_flush_build_jobs_sum\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])) / (sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.flush\\\\.build\\\\.jobs_count|storage_flush_build_jobs_count\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])) > 0)",
+          "legendFormat": "{{${node_label:raw}}} planned jobs",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 33,
+      "type": "timeseries",
+      "title": "Metric flush workspace p95",
+      "description": "Planned and checked bytes for the metric flush, shared workspace, and individual builders.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 115,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, component) (rate({__name__=~\"storage\\\\.flush\\\\.build\\\\.memory\\\\.bytes_bucket|storage_flush_build_memory_bytes_bucket\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{component}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 34,
+      "title": "Queries and caches",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 123,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 35,
+      "type": "timeseries",
+      "title": "Query API latency p95",
+      "description": "End-to-end query API HTTP latency from OTLP metrics. This node-wide panel includes query execution and response encoding.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 124,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, \"oteldb.api\") (rate({__name__=~\"http\\\\.server\\\\.request\\\\.duration_bucket|http_server_request_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",\"oteldb.api\"=~\"prometheus|prom|loki|tempo|pyroscope\"}[$__rate_interval])))) or (histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, oteldb_api) (rate({__name__=~\"http\\\\.server\\\\.request\\\\.duration_bucket|http_server_request_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",oteldb_api=~\"prometheus|prom|loki|tempo|pyroscope\"}[$__rate_interval]))))",
+          "legendFormat": "{{${node_label:raw}}} {{oteldb.api}}{{oteldb_api}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 36,
+      "type": "timeseries",
+      "title": "Storage fetch latency p95",
+      "description": "Storage fetch time. Query evaluation and HTTP handling are visible in the API panel.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 124,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, tenant, signal) (rate({__name__=~\"storage\\\\.fetch\\\\.duration_bucket|storage_fetch_duration_seconds_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 37,
+      "type": "timeseries",
+      "title": "Storage fetches and returned rows",
+      "description": "Fetch and output rates. These are storage operations and can outnumber top-level API queries.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 132,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.fetch\\\\.total|storage_fetch_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} fetches",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.fetch\\\\.rows_returned_sum|storage_fetch_rows_returned_sum\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} rows",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 38,
+      "type": "timeseries",
+      "title": "Read budget pressure",
+      "description": "Tenant record-read refusals and node-wide forced metric decode admissions.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 132,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) (rate({__name__=~\"storage\\\\.fetch\\\\.read_budget_refused|storage_fetch_read_budget_refused_total\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} refused",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\", signal) (rate({__name__=~\"storage\\\\.fetch\\\\.decode_budget_forced_admissions|storage_fetch_decode_budget_forced_admissions_total\",\"${node_label:raw}\"=~\"${node:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{signal}} forced",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 39,
+      "type": "timeseries",
+      "title": "Record read peak p95",
+      "description": "Peak bytes reserved in the request context when a record fetch completes. A request can include several fetches.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 140,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (\"${node_label:raw}\", le, tenant, signal) (rate({__name__=~\"storage\\\\.fetch\\\\.read_budget_peak\\\\.bytes_bucket|storage_fetch_read_budget_peak_bytes_bucket\",\"${node_label:raw}\"=~\"${node:regex}\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 40,
+      "type": "timeseries",
+      "title": "Cache hit rate",
+      "description": "Hits divided by hits plus misses. The metric decode cache is tenant-scoped; object and record-decode caches are shared by the node.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 140,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (\"${node_label:raw}\", cache, cache_scope, tenant) (rate({__name__=~\"storage\\\\.cache\\\\.requests|storage_cache_requests_total\",\"${node_label:raw}\"=~\"${node:regex}\",result=\"hit\",cache_scope=\"node\"}[$__rate_interval])) or sum by (\"${node_label:raw}\", cache, cache_scope, tenant) (rate({__name__=~\"storage\\\\.cache\\\\.requests|storage_cache_requests_total\",\"${node_label:raw}\"=~\"${node:regex}\",result=\"hit\",cache_scope=\"tenant\",tenant=~\"${tenant:regex}\"}[$__rate_interval]))) / ((sum by (\"${node_label:raw}\", cache, cache_scope, tenant) (rate({__name__=~\"storage\\\\.cache\\\\.requests|storage_cache_requests_total\",\"${node_label:raw}\"=~\"${node:regex}\",cache_scope=\"node\"}[$__rate_interval])) or sum by (\"${node_label:raw}\", cache, cache_scope, tenant) (rate({__name__=~\"storage\\\\.cache\\\\.requests|storage_cache_requests_total\",\"${node_label:raw}\"=~\"${node:regex}\",cache_scope=\"tenant\",tenant=~\"${tenant:regex}\"}[$__rate_interval]))) > 0)",
+          "legendFormat": "{{${node_label:raw}}} {{cache}} {{tenant}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 41,
+      "type": "timeseries",
+      "title": "Cache evictions",
+      "description": "Automatic evictions per second. Explicit invalidations and retirement are excluded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 148,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (\"${node_label:raw}\", cache, cache_scope, tenant) (rate({__name__=~\"storage\\\\.cache\\\\.evictions|storage_cache_evictions_total\",\"${node_label:raw}\"=~\"${node:regex}\",cache_scope=\"node\"}[$__rate_interval])) or sum by (\"${node_label:raw}\", cache, cache_scope, tenant) (rate({__name__=~\"storage\\\\.cache\\\\.evictions|storage_cache_evictions_total\",\"${node_label:raw}\"=~\"${node:regex}\",cache_scope=\"tenant\",tenant=~\"${tenant:regex}\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{cache}} {{tenant}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "type": "timeseries",
+      "title": "Cache resident bytes and capacity",
+      "description": "Accounted resident bytes and configured cache ceilings. Tenant metric caches sum the budgets of that tenant’s local metric engines.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 148,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (\"${node_label:raw}\", cache, cache_scope, tenant, state) ({__name__=~\"storage\\\\.cache\\\\.bytes|storage_cache_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",cache_scope=\"node\"}) or sum by (\"${node_label:raw}\", cache, cache_scope, tenant, state) ({__name__=~\"storage\\\\.cache\\\\.bytes|storage_cache_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",cache_scope=\"tenant\",tenant=~\"${tenant:regex}\"}))",
+          "legendFormat": "{{${node_label:raw}}} {{cache}} {{tenant}} {{state}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "type": "timeseries",
+      "title": "Stored column bytes",
+      "description": "Planner-visible bytes in published part columns. Sidecars, unrelated backend objects, and the WAL are accounted separately.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 156,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", tenant, signal) ({__name__=~\"storage\\\\.tenant\\\\.engine\\\\.bytes|storage_tenant_engine_bytes\",\"${node_label:raw}\"=~\"${node:regex}\",state=\"parts\",tenant=~\"${tenant:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{tenant}} {{signal}} ",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 44,
+      "type": "timeseries",
+      "title": "Query API requests and errors",
+      "description": "OTLP query API requests and HTTP 4xx/5xx responses. The split querier has its own process and node label.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 156,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "(sum by (\"${node_label:raw}\", \"oteldb.api\") (rate({__name__=~\"http\\\\.server\\\\.request\\\\.duration_count|http_server_request_duration_seconds_count\",\"${node_label:raw}\"=~\"${node:regex}\",\"oteldb.api\"=~\"prometheus|prom|loki|tempo|pyroscope\"}[$__rate_interval]))) or (sum by (\"${node_label:raw}\", oteldb_api) (rate({__name__=~\"http\\\\.server\\\\.request\\\\.duration_count|http_server_request_duration_seconds_count\",\"${node_label:raw}\"=~\"${node:regex}\",oteldb_api=~\"prometheus|prom|loki|tempo|pyroscope\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{oteldb.api}}{{oteldb_api}} requests",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "(sum by (\"${node_label:raw}\", \"oteldb.api\") (rate({__name__=~\"http\\\\.server\\\\.request\\\\.duration_count|http_server_request_duration_seconds_count\",\"${node_label:raw}\"=~\"${node:regex}\",\"oteldb.api\"=~\"prometheus|prom|loki|tempo|pyroscope\",\"http.response.status_code\"=~\"[45]..\"}[$__rate_interval]))) or (sum by (\"${node_label:raw}\", oteldb_api) (rate({__name__=~\"http\\\\.server\\\\.request\\\\.duration_count|http_server_request_duration_seconds_count\",\"${node_label:raw}\"=~\"${node:regex}\",oteldb_api=~\"prometheus|prom|loki|tempo|pyroscope\",http_response_status_code=~\"[45]..\"}[$__rate_interval])))",
+          "legendFormat": "{{${node_label:raw}}} {{oteldb.api}}{{oteldb_api}} errors",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 45,
+      "title": "Storage safety and runtime",
+      "type": "row",
+      "collapsed": false,
+      "panels": [],
+      "gridPos": {
+        "x": 0,
+        "y": 164,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 46,
+      "type": "timeseries",
+      "title": "Physical retention lag",
+      "description": "Age of expired data awaiting physical deletion, as seen across local tenants.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 165,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (\"${node_label:raw}\", signal) ({__name__=~\"storage\\\\.retention\\\\.lag_seconds|storage_retention_lag_seconds\",\"${node_label:raw}\"=~\"${node:regex}\",signal=~\"${signal:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{signal}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 47,
+      "type": "timeseries",
+      "title": "Disk and WAL errors",
+      "description": "Rejected writes under disk pressure, and failed background WAL syncs.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 165,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", signal) (rate({__name__=~\"storage\\\\.disk\\\\.rejected_writes|storage_disk_rejected_writes_total\",\"${node_label:raw}\"=~\"${node:regex}\",signal=~\"${signal:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} {{signal}} disk",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"storage\\\\.wal\\\\.sync_failures|storage_wal_sync_failures_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} WAL sync",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 48,
+      "type": "timeseries",
+      "title": "Storage process CPU",
+      "description": "CPU seconds per second of wall time. One means one CPU core. This panel requires process CPU telemetry in the selected data source.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 173,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\") (rate({__name__=~\"process\\\\.cpu\\\\.time|process_cpu_seconds_total\",\"${node_label:raw}\"=~\"${node:regex}\"}[$__rate_interval]))",
+          "legendFormat": "{{${node_label:raw}}} cores",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "type": "timeseries",
+      "title": "Go heap in use",
+      "description": "Go heap, stack, and runtime memory by type. The process memory pools above show reservations instead of Go allocations.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${ds}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 173,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 8
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "showLegend": true,
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (\"${node_label:raw}\", \"go.memory.type\") ({__name__=~\"go\\\\.memory\\\\.used|go_memory_used_bytes\",\"${node_label:raw}\"=~\"${node:regex}\"})",
+          "legendFormat": "{{${node_label:raw}}} {{go.memory.type}}",
+          "format": "time_series",
+          "range": true,
+          "instant": false
+        }
+      ]
+    }
+  ]
+}

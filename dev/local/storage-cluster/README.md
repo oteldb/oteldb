@@ -24,6 +24,26 @@ are pre-provisioned against `oteldb-1`, along with the **storage: engine** dashb
 (`/d/storage-engine`), which charts the engine's own `storage.*` instruments: ingest admission,
 flush, merge and part shape, fetch, cluster RPC failover, and the object-store backend.
 
+### Storage engine health dashboard
+
+Open [oteldb · Storage engine health](http://localhost:3000/d/oteldb-storage-health) for
+compaction, memory admission, ingest, WAL, and query and cache health. Grafana provisions it
+alongside the performance dashboard. For an existing Grafana install, import
+[`storage-health.json`](grafana/dashboards/storage-health.json) and select a Prometheus-compatible
+data source that receives oteldb's telemetry. Use a storage build that emits the dashboard's
+`storage.memory.pool.bytes` and `storage.tenant.engine.parts` metrics.
+
+- **Node** defaults to the OTLP `host.name` label. Set **Node label** to `host_name` or `instance`
+  if that is how your Prometheus scrape identifies each node.
+- **Tenant** filters local engine state and tenant-scoped storage operations. The per-tenant
+  ingestion rate combines all signals. **Signal** filters engine panels where signal is available.
+- Process pools, scheduler slots, API latency, WAL fsync timing, and shared cache counters are
+  node-wide. The merge pool is contained in the build pool. The default per-query ceiling is
+  shown alongside the pools and does not have a corresponding current-use series.
+- Backlog describes unsealed parts. Next candidates describe a single planned merge. Active
+  builders count jobs, including independent horizontal jobs in one engine. The decision graph
+  distinguishes oversized plans, pool refusals, and unavailable parallel inputs.
+
 ### Self-telemetry
 
 The cluster stores its own signals. Every process ships to [`otelcol`](./otelcol.yml), which
