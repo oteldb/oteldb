@@ -133,6 +133,45 @@ func TestStorageBackend(t *testing.T) {
 	})
 }
 
+func TestStorageBackendNestedJSON(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store, err := storage.InMemory()
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close(context.Background())) })
+	backend := storagebackend.New(store)
+
+	now := time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
+	batch := plog.NewLogs()
+	resource := batch.ResourceLogs().AppendEmpty()
+	resource.Resource().Attributes().PutStr("service.name", "gh-archive")
+	records := resource.ScopeLogs().AppendEmpty().LogRecords()
+	const match = `{"actor":{"login":"tdakkota"},"payload":{"commits":[{"sha":"abc"}]}}`
+	for _, line := range []string{match, `{"actor":{"login":"someone-else"}}`} {
+		rec := records.AppendEmpty()
+		rec.SetTimestamp(pcommon.NewTimestampFromTime(now))
+		rec.Body().SetStr(line)
+	}
+	require.NoError(t, backend.ConsumeLogs(ctx, batch))
+
+	client := setupDB(t, integration.TraceProvider(t), backend.Logs(), backend.Logs())
+	resp, err := client.QueryRange(ctx, lokiapi.QueryRangeParams{
+		Query: `{service_name="gh-archive"} | json | actor_login="tdakkota"`,
+		Start: lokiapi.NewOptLokiTime(asLokiTime(pcommon.NewTimestampFromTime(now.Add(-time.Second)))),
+		End:   lokiapi.NewOptLokiTime(asLokiTime(pcommon.NewTimestampFromTime(now.Add(time.Second)))),
+	})
+	require.NoError(t, err)
+	streams, ok := resp.Data.GetStreamsResult()
+	require.True(t, ok)
+	require.Len(t, streams.Result, 1)
+	stream := streams.Result[0]
+	require.Equal(t, "tdakkota", stream.Stream.Value["actor_login"])
+	require.NotContains(t, stream.Stream.Value, "actor")
+	require.NotContains(t, stream.Stream.Value, "payload_commits")
+	require.Len(t, stream.Values, 1)
+	require.Equal(t, match, stream.Values[0].V)
+}
+
 func TestStorageBackendLabelValuesLimit(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

@@ -164,6 +164,15 @@ jobs:
         working-directory: dev/local/ch-logql-compliance
         run: docker compose -f docker-compose.embedded.yml up -d --build --force-recreate
 
+      # Keep these fixture timestamps outside the aggregate suite's longest lookback.
+      - name: Check nested JSON against Loki
+        working-directory: dev/local/ch-logql-compliance
+        run: |
+          go run github.com/oteldb/oteldb/cmd/logql-compliance-tester \
+          -end 2h -range 10s \
+          -config-file logql-json-test-queries.yml -config-file test-oteldb.yml \
+          -print-failed -target 100
+
       # Both backends ingest the same OTLP representation through otelcol.yml.
       # -skip-reference-errors records queries the reference Loki rejects (e.g. the
       # experimental rate_counter, which intermittently returns HTTP 400 from Loki 3.0.0) as
