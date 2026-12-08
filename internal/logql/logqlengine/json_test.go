@@ -1,6 +1,7 @@
 package logqlengine
 
 import (
+	"encoding/json"
 	"fmt"
 	"testing"
 
@@ -40,29 +41,18 @@ func TestJSONExtractor(t *testing.T) {
 				"double": 3.14,
 				"skip": null,
 				"bool": true,
-				"array": [1],
-				"object": {"sub_key": 1}
+				"array": [{"skip": true}],
+				"object": {"sub.key": 1, "deep": {"value": "x"}, "empty": {}}
 			}`,
 			nil,
 			nil,
 			map[logql.Label]pcommon.Value{
-				"str":    pcommon.NewValueStr("str"),
-				"int":    pcommon.NewValueInt(10),
-				"double": pcommon.NewValueDouble(3.14),
-				"bool":   pcommon.NewValueBool(true),
-				"array": func() pcommon.Value {
-					r := pcommon.NewValueSlice()
-					s := r.Slice()
-					v := s.AppendEmpty()
-					v.SetInt(1)
-					return r
-				}(),
-				"object": func() pcommon.Value {
-					r := pcommon.NewValueMap()
-					m := r.Map()
-					m.PutInt("sub_key", 1)
-					return r
-				}(),
+				"str":               pcommon.NewValueStr("str"),
+				"int":               pcommon.NewValueInt(10),
+				"double":            pcommon.NewValueDouble(3.14),
+				"bool":              pcommon.NewValueBool(true),
+				"object_sub_key":    pcommon.NewValueInt(1),
+				"object_deep_value": pcommon.NewValueStr("x"),
 			},
 			false,
 		},
@@ -79,7 +69,21 @@ func TestJSONExtractor(t *testing.T) {
 			false,
 		},
 
+		{
+			`{"items":[{"name":"first"},{"name":"second"}]}`,
+			nil,
+			[]logql.LabelExtractionExpr{
+				{Label: "first", Expr: "items[0].name"},
+				{Label: "items", Expr: "items"},
+			},
+			map[logql.Label]pcommon.Value{
+				"first": pcommon.NewValueStr("first"),
+				"items": pcommon.NewValueStr(`[{"name":"first"},{"name":"second"}]`),
+			},
+			false,
+		},
 		{`{"label": "foo}`, nil, nil, nil, true},
+		{`{"actor":{"login":"tdakkota"}, "array": [true,]}`, nil, nil, nil, true},
 		{`{"label": "foo}`, []logql.Label{"label"}, nil, nil, true},
 	}
 	for i, tt := range tests {
@@ -114,6 +118,22 @@ func TestJSONExtractor(t *testing.T) {
 	}
 }
 
+func FuzzJSONExtractorNested(f *testing.F) {
+	f.Add("tdakkota")
+	f.Add("a\"b\nc\\d")
+	f.Fuzz(func(t *testing.T, login string) {
+		value, err := json.Marshal(login)
+		require.NoError(t, err)
+		var want string
+		require.NoError(t, json.Unmarshal(value, &want))
+		line := `{"actor":{"login":` + string(value) + `},"array":[{"login":` + string(value) + `}]}`
+
+		set := logqlabels.NewLabelSet()
+		require.NoError(t, extractAll(line, set))
+		require.Equal(t, map[string]string{"actor_login": want}, set.AsMap())
+	})
+}
+
 func BenchmarkJSONExtractor(b *testing.B) {
 	const benchdata = `{
 		"protocol": "HTTP/2.0",
@@ -138,16 +158,24 @@ func BenchmarkJSONExtractor(b *testing.B) {
 	benchs := []struct {
 		name string
 		expr *logql.JSONExpressionParser
+		line string
 	}{
 		{
 			`All`,
 			&logql.JSONExpressionParser{},
+			benchdata,
+		},
+		{
+			`Flat`,
+			&logql.JSONExpressionParser{},
+			`{"method":"GET","path":"/health","status":200,"ok":true,"duration":0.125}`,
 		},
 		{
 			`OneLabel`,
 			&logql.JSONExpressionParser{
 				Labels: []logql.Label{`protocol`},
 			},
+			benchdata,
 		},
 		{
 			`JMESPaths`,
@@ -163,6 +191,7 @@ func BenchmarkJSONExtractor(b *testing.B) {
 					},
 				},
 			},
+			benchdata,
 		},
 	}
 
@@ -177,12 +206,12 @@ func BenchmarkJSONExtractor(b *testing.B) {
 				ok   bool
 			)
 			b.ReportAllocs()
-			b.SetBytes(int64(len(benchdata)))
+			b.SetBytes(int64(len(bb.line)))
 			b.ResetTimer()
 
 			for i := 0; i < b.N; i++ {
 				set.Reset()
-				line, ok = p.Process(10, benchdata, set)
+				line, ok = p.Process(10, bb.line, set)
 			}
 
 			if !ok {

@@ -104,57 +104,45 @@ func extractSome(labels map[logql.Label]struct{}, line string, set logqlabels.La
 }
 
 func extractAll(line string, set logqlabels.LabelSet) error {
-	d := decodeStr(line)
-	return d.Obj(func(d *jx.Decoder, key string) error {
-		value, ok, err := parseValue(d)
+	var path, label [128]byte
+	return extractJSONObject(decodeStr(line), path[:0], label[:0], set)
+}
+
+func extractJSONObject(d *jx.Decoder, path, label []byte, set logqlabels.LabelSet) error {
+	// Preserve the parent's prefix while reusing the remaining space for each sibling.
+	prefixLen := len(path)
+	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
+		kind := d.Next()
+		if kind == jx.Array || kind == jx.Null {
+			return d.Skip()
+		}
+		if kind == jx.Object {
+			path = append(path[:prefixLen], key...)
+			return extractJSONObject(d, append(path, '_'), label, set)
+		}
+		var name string
+		if prefixLen == 0 {
+			name = otelstorage.KeyToLabel(string(key))
+		} else {
+			path = append(path[:prefixLen], key...)
+			label = otelstorage.AppendKeyToLabel(label[:0], string(path))
+			name = string(label)
+		}
+		value, ok, err := parseScalar(d, kind)
 		if err != nil {
-			return errors.Wrapf(err, "parse label %q", key)
+			return errors.Wrapf(err, "parse label %q", name)
 		}
 		if !ok {
 			return nil
 		}
-		// TODO(tdakkota): try string interning
-		set.Set(logql.Label(otelstorage.KeyToLabel(key)), value)
+		set.Set(logql.Label(name), value)
 		return nil
 	})
 }
 
 func parseValue(d *jx.Decoder) (pcommon.Value, bool, error) {
 	var val pcommon.Value
-	switch tt := d.Next(); tt {
-	case jx.String:
-		str, err := d.Str()
-		if err != nil {
-			return val, false, err
-		}
-		val = pcommon.NewValueStr(str)
-	case jx.Number:
-		num, err := d.Num()
-		if err != nil {
-			return val, false, err
-		}
-		if num.IsInt() {
-			n, err := num.Int64()
-			if err != nil {
-				return val, false, err
-			}
-			val = pcommon.NewValueInt(n)
-		} else {
-			n, err := num.Float64()
-			if err != nil {
-				return val, false, err
-			}
-			val = pcommon.NewValueDouble(n)
-		}
-	case jx.Null:
-		err := d.Null()
-		return val, false, err
-	case jx.Bool:
-		b, err := d.Bool()
-		if err != nil {
-			return val, false, err
-		}
-		val = pcommon.NewValueBool(b)
+	switch kind := d.Next(); kind {
 	case jx.Array:
 		val = pcommon.NewValueSlice()
 		slice := val.Slice()
@@ -192,7 +180,49 @@ func parseValue(d *jx.Decoder) (pcommon.Value, bool, error) {
 			return val, false, err
 		}
 	default:
-		return val, false, errors.Errorf("unexpected type %q", tt)
+		return parseScalar(d, kind)
+	}
+	return val, true, nil
+}
+
+func parseScalar(d *jx.Decoder, kind jx.Type) (pcommon.Value, bool, error) {
+	var val pcommon.Value
+	switch kind {
+	case jx.String:
+		str, err := d.Str()
+		if err != nil {
+			return val, false, err
+		}
+		val = pcommon.NewValueStr(str)
+	case jx.Number:
+		num, err := d.Num()
+		if err != nil {
+			return val, false, err
+		}
+		if num.IsInt() {
+			n, err := num.Int64()
+			if err != nil {
+				return val, false, err
+			}
+			val = pcommon.NewValueInt(n)
+		} else {
+			n, err := num.Float64()
+			if err != nil {
+				return val, false, err
+			}
+			val = pcommon.NewValueDouble(n)
+		}
+	case jx.Null:
+		err := d.Null()
+		return val, false, err
+	case jx.Bool:
+		b, err := d.Bool()
+		if err != nil {
+			return val, false, err
+		}
+		val = pcommon.NewValueBool(b)
+	default:
+		return val, false, errors.Errorf("unexpected type %q", kind)
 	}
 	return val, true, nil
 }

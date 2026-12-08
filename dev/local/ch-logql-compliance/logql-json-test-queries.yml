@@ -1,0 +1,7 @@
+test_cases:
+  - query: >-
+      {job="varlogs"}
+      | line_format `{"actor":{"profile":{"login":"tdakkota"}},"payload":{"commits":[{"sha":"abc"}]}}`
+      | json
+      | actor_profile_login="tdakkota"
+      | payload_commits=""
