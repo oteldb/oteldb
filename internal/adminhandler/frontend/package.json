@@ -17,7 +17,7 @@
   "dependencies": {
     "@gravity-ui/charts": "^2.1.0",
     "@gravity-ui/icons": "^2.24.1",
-    "@gravity-ui/navigation": "8.0.4",
+    "@gravity-ui/navigation": "8.1.0",
     "@gravity-ui/uikit": "8.3.0",
     "@hello-pangea/dnd": "18.0.1",
     "@tanstack/react-query": "^5.108.4",
