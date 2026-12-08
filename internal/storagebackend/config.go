@@ -86,6 +86,8 @@ type Config struct {
 	MergeMemoryBytes *xbytes.Bytes `json:"merge_memory_bytes" yaml:"merge_memory_bytes"`
 	// MergeConcurrency limits background compaction across engines. Zero uses the storage default.
 	MergeConcurrency int `json:"merge_concurrency" yaml:"merge_concurrency"`
+	// LogMerge tunes the output of horizontal log compaction.
+	LogMerge LogMergeConfig `json:"log_merge,omitzero" yaml:"log_merge,omitempty"`
 	// RecordVerticalMergeSignals selects log, trace, and exemplar compaction on file backends.
 	// An omitted list enables traces and honors the legacy log switch. An empty list disables it.
 	RecordVerticalMergeSignals []string `json:"record_vertical_merge_signals" yaml:"record_vertical_merge_signals"`
