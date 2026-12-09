@@ -389,6 +389,34 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   samples; oteldb gets that for free, because the capability is detected on the `fetch.Fetcher`
   it already passes in.
 
+## Horizontal log compaction layout
+
+`storage.log_merge` tunes the new parts produced by horizontal log merges. The `small` tier applies
+to inputs totaling up to 64 MiB of stored columns and `large` applies above that. An omitted tier
+uses the storage defaults. Omit `tenant` to apply the layout to all tenants.
+
+```yaml
+storage:
+  log_merge:
+    tenant: gh-archive-live
+    small: &archive
+      body_chunk_bytes: 2MiB
+      body_bloom: paged
+      bloom_budget_percent: 6
+      bloom_false_positive_rate: 0.02
+    large: *archive
+```
+
+- `output_bytes` is an optional soft size target for the stored output part.
+- `body_chunk_bytes` limits the raw body bytes packed into a chunk. Zero uses the ordinary layout.
+- `body_bloom` accepts `legacy`, `part_only`, or `paged`. `legacy` keeps the original granule filter.
+  `part_only` keeps the whole-part filter. `paged` adds range-readable chunk filters on supported
+  node-local streaming backends.
+- For `paged` filters, `bloom_budget_percent` sets the space allowance relative to stored column
+  bytes and defaults to 6. `bloom_false_positive_rate` is a fraction and defaults to `0.01`.
+
+Existing parts adopt these settings when ordinary compaction rewrites them.
+
 ## Profile timelines
 
 `profilestorage.SeriesQuerier` optionally answers a ProfileQL timeline as one value per half-open

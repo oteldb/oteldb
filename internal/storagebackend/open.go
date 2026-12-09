@@ -44,6 +44,10 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 	if err != nil {
 		return nil, nil, errors.Wrap(err, "storage")
 	}
+	logMerge, err := cfg.LogMerge.option()
+	if err != nil {
+		return nil, nil, errors.Wrap(err, "storage.log_merge")
+	}
 
 	resolver, err := tenancyResolver(cfg.Policy, cfg.Tenants)
 	if err != nil {
@@ -60,6 +64,7 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		storage.WithLogger(lg),
 		storage.WithTracerProvider(m.TracerProvider()),
 		storage.WithMeterProvider(m.MeterProvider()),
+		logMerge,
 	}
 	if !cfg.ReadOnly {
 		opts = append(opts, storage.WithMetricIngestionDefaults())
