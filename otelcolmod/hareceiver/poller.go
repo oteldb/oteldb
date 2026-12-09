@@ -45,10 +45,11 @@ func newPoller(
 	st storage.Client,
 	logger *zap.Logger,
 ) (*poller, error) {
-	u, err := url.JoinPath(cfg.Endpoint, src.Path())
+	endpoint, err := url.Parse(cfg.Endpoint)
 	if err != nil {
-		return nil, errors.Wrap(err, "build url")
+		return nil, errors.Wrap(err, "parse endpoint")
 	}
+	u := src.logURL(endpoint).String()
 	// Home Assistant renders journal entries to text; "verbose" selects the
 	// format that carries the timestamp, hostname and identifier, and
 	// "no_colors" makes it strip ANSI escapes server-side.

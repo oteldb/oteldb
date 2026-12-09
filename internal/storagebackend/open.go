@@ -101,8 +101,8 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 			opts = append(opts, storage.WithWALDir(layout.WAL))
 		}
 	}
-	if cfg.FlushInterval > 0 && cfg.Backend != "" && cfg.Backend != "memory" {
-		opts = append(opts, storage.WithFlushInterval(int64(cfg.FlushInterval)))
+	if cfg.Backend != "" && cfg.Backend != "memory" {
+		opts = append(opts, storage.WithFlushInterval(int64(cfg.flushInterval())))
 	}
 	if cfg.FlushThresholdBytes > 0 && cfg.Backend != "" && cfg.Backend != "memory" {
 		opts = append(opts, storage.WithFlushThresholdBytes(int64(cfg.FlushThresholdBytes)))

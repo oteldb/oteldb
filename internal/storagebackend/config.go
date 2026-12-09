@@ -35,8 +35,8 @@ type Config struct {
 	// S3 configures the "s3" object-store backend. Required (with a non-empty Bucket) when Backend is
 	// "s3"; ignored otherwise.
 	S3 *S3Config `json:"s3" yaml:"s3"`
-	// FlushInterval is the max age of unflushed head data before it is flushed to a part.
-	// Zero uses the engine default. Ignored for the ephemeral memory backend.
+	// FlushInterval sets the periodic flush and maintenance cadence on durable backends.
+	// A positive duration overrides the default of one minute.
 	FlushInterval time.Duration `json:"flush_interval" yaml:"flush_interval"`
 	// FlushThresholdBytes triggers a flush when buffered samples reach this size.
 	// Zero uses the engine default. Ignored for the ephemeral memory backend.
@@ -238,6 +238,14 @@ func (*removedTraceMergeOptOut) UnmarshalJSON([]byte) error { return removedTrac
 // "off" — no cache, no admission control, no bound — so one would silently remove the bound it
 // names, decode_memory_bytes most sharply: losing it removes the ceiling that keeps query
 // concurrency from driving the heap past GOMEMLIMIT.
+// Use the oteldb default even when built against a storage revision with an older default.
+func (cfg *Config) flushInterval() time.Duration {
+	if cfg.FlushInterval > 0 {
+		return cfg.FlushInterval
+	}
+	return time.Minute
+}
+
 func (cfg *Config) validate() error {
 	if _, ok := walSyncMode(cfg.WALSync); !ok {
 		return errors.Errorf("wal_sync: expected none, always, interval, or off, got %q", cfg.WALSync)
