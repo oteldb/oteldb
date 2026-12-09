@@ -288,10 +288,10 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   differently for `count` vs `sum` vs `rate`), so the correct home is either a weight-aware fold
   in the library `query/promql` queryable or a dedicated pushdown — a design decision deferred
   with sampling itself.
-- **Flush size:** `storage.flush_threshold_bytes` (→ `storage.WithFlushThresholdBytes`) controls
-  the per-engine sample-byte trigger independently of `storage.flush_interval`. Zero keeps the
-  library default of 64 MiB. Raising the interval alone does not postpone size-triggered flushes.
-  Resident identity state, buffer overhead and frozen inputs require additional memory.
+- **Flush cadence.** File and S3 storage run periodic flush and maintenance every 60 seconds by
+  default. Set `storage.flush_interval` to a positive duration such as `30s` to override it.
+  `storage.flush_threshold_bytes` controls the independent per-engine sample-byte trigger for earlier
+  flushes. Its default is 64 MiB. Resident identities, buffers and frozen inputs use additional memory.
 - **Disk metric index.** File and S3 stores keep historical metric identities and postings on
   disk and evict flushed metadata from the resident head.
   `storage.metric_series_cache_bytes` accepts a positive byte size for each metric engine's
