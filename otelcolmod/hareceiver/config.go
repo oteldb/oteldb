@@ -1,7 +1,8 @@
 package hareceiver
 
 import (
-	"path"
+	"net/url"
+	"strings"
 	"time"
 
 	"github.com/go-faster/errors"
@@ -48,11 +49,13 @@ func (s Source) Name() string {
 
 // Path returns the Supervisor API path of the log stream, relative to the
 // Home Assistant instance root.
-func (s Source) Path() string {
+func (s Source) Path() string { return s.logURL(&url.URL{}).Path }
+
+func (s Source) logURL(endpoint *url.URL) *url.URL {
 	if s.Kind == SourceKindAddon {
-		return path.Join("api/hassio/addons", s.Addon, "logs")
+		return endpoint.JoinPath("api/hassio/addons", url.PathEscape(s.Addon), "logs")
 	}
-	return path.Join("api/hassio", string(s.Kind), "logs")
+	return endpoint.JoinPath("api/hassio", url.PathEscape(string(s.Kind)), "logs")
 }
 
 // StorageKey returns the storage extension key holding the source cursor.
@@ -72,6 +75,9 @@ func (s Source) validate() error {
 	case SourceKindAddon:
 		if s.Addon == "" {
 			return errors.Errorf("addon is required for %q kind", SourceKindAddon)
+		}
+		if s.Addon == "." || s.Addon == ".." || strings.ContainsAny(s.Addon, `/\%`) {
+			return errors.New("addon must be a single path segment")
 		}
 		return nil
 	case "":

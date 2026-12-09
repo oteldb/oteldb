@@ -1,6 +1,7 @@
 package hareceiver
 
 import (
+	"net/url"
 	"testing"
 	"time"
 
@@ -66,6 +67,16 @@ func TestConfigValidate(t *testing.T) {
 			name:    "AddonWithoutSlug",
 			modify:  func(c *Config) { c.Sources = []Source{{Kind: SourceKindAddon}} },
 			wantErr: "addon is required",
+		},
+		{
+			name:    "AddonWithPath",
+			modify:  func(c *Config) { c.Sources = []Source{{Kind: SourceKindAddon, Addon: "parent/child"}} },
+			wantErr: "addon must be a single path segment",
+		},
+		{
+			name:    "AddonWithDotSegment",
+			modify:  func(c *Config) { c.Sources = []Source{{Kind: SourceKindAddon, Addon: ".."}} },
+			wantErr: "addon must be a single path segment",
 		},
 		{
 			name: "SlugOnNonAddon",
@@ -172,6 +183,10 @@ func TestSourcePath(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.wantName, func(t *testing.T) {
 			require.Equal(t, tt.wantPath, tt.src.Path())
+			const base = "https://homeassistant.example:8123/prefix"
+			endpoint, err := url.Parse(base)
+			require.NoError(t, err)
+			require.Equal(t, base+"/"+tt.wantPath, tt.src.logURL(endpoint).String())
 			require.Equal(t, tt.wantName, tt.src.Name())
 			require.Equal(t, tt.wantKey, tt.src.StorageKey())
 		})
