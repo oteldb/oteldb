@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/collector/pdata/plog"
 
 	"github.com/oteldb/storage"
+	"github.com/oteldb/storage/signal"
 
 	"github.com/oteldb/oteldb/integration"
 	"github.com/oteldb/oteldb/internal/logql/logqlengine"
@@ -41,10 +42,14 @@ func TestLogCountByParsedRepo(t *testing.T) {
 		rec := logs.AppendEmpty()
 		rec.SetTimestamp(pcommon.NewTimestampFromTime(start.Add(time.Duration(i) * time.Second)))
 		rec.Attributes().PutInt("github.event.id", int64(i))
+		if body == `{}` {
+			rec.Attributes().PutStr("repo", "owner/stored")
+		}
 		rec.Body().SetStr(body)
 	}
 	backend := storagebackend.New(store)
 	require.NoError(t, backend.ConsumeLogs(t.Context(), data))
+	require.NoError(t, store.Admin().Flush(t.Context(), "default", signal.Log))
 	querier := backend.Logs()
 	optimizers := append(logqlengine.DefaultOptimizers(), &storagebackend.LogQLOptimizer{})
 	client := setupDBWithOptimizers(t, integration.TraceProvider(t), querier, querier, optimizers)
@@ -57,7 +62,7 @@ func TestLogCountByParsedRepo(t *testing.T) {
 		{
 			name:  "count by parsed repo",
 			query: `sum by (repo) (count_over_time({job="archive"} | json repo="repo" | repo!="" [5s]))`,
-			want:  map[string]string{"owner/one": "3", "owner/two": "1"},
+			want:  map[string]string{"owner/one": "3", "owner/two": "1", "owner/stored": "1"},
 		},
 		{
 			name:  "top repo",
@@ -67,7 +72,7 @@ func TestLogCountByParsedRepo(t *testing.T) {
 		{
 			name:  "global sum",
 			query: `sum(count_over_time({job="archive"} | json repo="repo" | repo!="" [5s]))`,
-			want:  map[string]string{"": "4"},
+			want:  map[string]string{"": "5"},
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {

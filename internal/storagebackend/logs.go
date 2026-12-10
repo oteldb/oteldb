@@ -94,8 +94,9 @@ func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.Eva
 
 	lo, hi := fetchWindow(params.Start, params.End)
 	batches, _, err := n.fetchBatches(ctx, lo, hi, fetchOptions{
-		limit:   params.Limit,
-		reverse: params.Direction == logqlengine.DirectionBackward,
+		limit:                params.Limit,
+		reverse:              params.Direction == logqlengine.DirectionBackward,
+		bodyProjectionLabels: params.BodyProjectionLabels,
 	})
 	if err != nil {
 		return nil, err
@@ -123,6 +124,8 @@ type fetchOptions struct {
 	// needs only severity/body, not the attributes column whose decode dominates a full
 	// materialization); empty ⇒ the fetcher's default full set.
 	projection []string
+	// For parsed counts, the owner can omit record columns after checking this label set.
+	bodyProjectionLabels []logql.Label
 	// limit, when > 0, requests the ordered top-N pushdown: the fetch trims the survivors to the
 	// newest (reverse) or oldest limit records across every matched stream, keeping boundary ties so
 	// the result stays a correct superset. Taken only when the selector is fully pushed — otherwise
@@ -147,6 +150,16 @@ func (n *logStreamNode) fetchBatches(ctx context.Context, lo, hi int64, opts fet
 		End:        hi,
 		Matchers:   matchers,
 		Projection: opts.projection,
+	}
+	if len(opts.bodyProjectionLabels) != 0 && selectorPushed && len(selConds) == 0 {
+		neededLabels := make([]string, 0, len(opts.bodyProjectionLabels)+len(n.selector))
+		for _, label := range opts.bodyProjectionLabels {
+			neededLabels = append(neededLabels, string(label))
+		}
+		for _, matcher := range n.selector {
+			neededLabels = append(neededLabels, string(matcher.Label))
+		}
+		req.LogBodyProjectionLabels = neededLabels
 	}
 	// The fetch applies Matchers and Conditions before selecting the top-N, so the limit is exact
 	// over the rows that survive filtering. It is sound only when nothing after the fetch can drop a

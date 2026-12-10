@@ -68,10 +68,11 @@ func (n *VectorAggregation) evalGroupedCount(ctx context.Context, params MetricP
 	qrange := rn.Expr.Range
 	start, end := rangeEvaluationBounds(params, qrange)
 	iter, err := sampler.evalSample(ctx, EvalParams{
-		Start:     start.Add(-qrange.Range),
-		End:       end,
-		Step:      params.Step,
-		Direction: DirectionForward,
+		Start:                start.Add(-qrange.Range),
+		End:                  end,
+		Step:                 params.Step,
+		Direction:            DirectionForward,
+		BodyProjectionLabels: bodyProjectionLabels(sampler.Input, by),
 	}, by)
 	if err != nil {
 		return nil, true, err
