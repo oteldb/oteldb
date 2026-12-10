@@ -97,7 +97,7 @@ func TestBuildMetricsCompare(t *testing.T) {
 	expr, err := traceql.Parse(`{} | compare({status=error}, 5)`)
 	require.NoError(t, err)
 	input := traceBucketInput([]string{"a"}, []float64{1})
-	source := &comparePlanSource{metricsPlanSource: metricsPlanSource{inputs: []*metricsPlanInput{input}}}
+	source := &comparePlanSource{inputs: []*metricsPlanInput{input}}
 	root, err := BuildMetrics(t.Context(), expr.(traceql.MetricsExpr), source, scarecrow.NewEvalContext([]int64{0}, 10))
 	require.NoError(t, err)
 	require.Same(t, input, root)

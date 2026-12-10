@@ -67,7 +67,7 @@ func TestLogByteVolumeThroughCluster(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	require.Equal(t, []engine.WindowAgg{
-		{End: 15, SeriesAgg: engine.SeriesAgg{Rows: 2, Count: 2, Sum: 5}},
-		{End: 20, SeriesAgg: engine.SeriesAgg{Rows: 2, Count: 2, Sum: 2}},
+		{End: 15, Rows: 2, Count: 2, Sum: 5},
+		{End: 20, Rows: 2, Count: 2, Sum: 2},
 	}, got[0].Windows)
 }
