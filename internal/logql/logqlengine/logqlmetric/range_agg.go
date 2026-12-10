@@ -159,27 +159,8 @@ func (i *rangeAggIterator) clearWindow(windowStart time.Time) {
 func (i *rangeAggIterator) fillWindow(windowStart, windowEnd time.Time) {
 	i.clearWindow(windowStart)
 
-	for {
-		if !i.buffered {
-			if !i.iter.Next(&i.entry) {
-				return
-			}
-		} else {
-			// Do not read next entry, use buffered
-			i.buffered = false
-		}
-
+	for i.nextSample(windowStart, windowEnd) {
 		e := i.entry
-		switch ts := e.Timestamp.AsTime(); {
-		case ts.After(windowEnd):
-			// Entry is after the end of current window: buffer for the next window.
-			i.buffered = true
-			return
-		case ts.Before(windowStart) || ts.Equal(windowStart):
-			// Entry is before the start of current window: just skip it.
-			continue
-		}
-
 		metric := i.grouper(e.Set, i.groupLabels...)
 		groupKey := metric.Key()
 
@@ -192,6 +173,32 @@ func (i *rangeAggIterator) fillWindow(windowStart, windowEnd time.Time) {
 			Value:     e.Sample,
 		})
 		i.window[groupKey] = ser
+	}
+}
+
+func (i *rangeAggIterator) nextSample(windowStart, windowEnd time.Time) bool {
+	for {
+		if !i.buffered {
+			if !i.iter.Next(&i.entry) {
+				return false
+			}
+		} else {
+			// Do not read next entry, use buffered
+			i.buffered = false
+		}
+
+		e := i.entry
+		switch ts := e.Timestamp.AsTime(); {
+		case ts.After(windowEnd):
+			// Entry is after the end of current window: buffer for the next window.
+			i.buffered = true
+			return false
+		case ts.Before(windowStart) || ts.Equal(windowStart):
+			// Entry is before the start of current window: just skip it.
+			continue
+		}
+
+		return true
 	}
 }
 
