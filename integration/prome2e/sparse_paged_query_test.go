@@ -105,11 +105,10 @@ func TestNativeSparsePagedQuery(t *testing.T) {
 			name  string
 			query string
 			want  float64
-			fine  bool
 		}{
-			{"ratio", system + " / on(instance) group_left " + all + " * 100", 200.0 / 3, true},
-			{"numerator", system, 4, true},
-			{"denominator", all, 6, false},
+			{"ratio", system + " / on(instance) group_left " + all + " * 100", 200.0 / 3},
+			{"numerator", system, 4},
+			{"denominator", all, 6},
 		} {
 			t.Run(tt.name, func(t *testing.T) {
 				be.resetReads()
@@ -128,10 +127,10 @@ func TestNativeSparsePagedQuery(t *testing.T) {
 					require.InDelta(t, tt.want, point.V, 1e-10)
 				}
 				sizes := be.sizes()
-				fine := slices.Contains(sizes, 257*20) || slices.Contains(sizes, 256*20)
-				coarse := slices.Contains(sizes, 1025*20) || slices.Contains(sizes, 1024*20)
-				require.Equal(t, tt.fine, fine, "fine index page reads: %v", sizes)
-				require.True(t, coarse, "default index page reads: %v", sizes)
+				require.NotEmpty(t, sizes)
+				// A packed SIDX page holds at most 256 entries of up to 20 bytes,
+				// plus two bytes of encoding metadata.
+				require.LessOrEqual(t, slices.Max(sizes), 256*20+2, "index page reads: %v", sizes)
 			})
 		}
 	}
