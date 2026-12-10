@@ -121,10 +121,14 @@ func TestFiniteLineHintsReachPeer(t *testing.T) {
 	require.NoError(t, err)
 	require.ElementsMatch(t, []string{"line:foo", "line:bar"}, normalize(t, got))
 	reads := src.snapshot()
-	require.Len(t, reads, 1)
-	require.Equal(t, 2, reads[0].rows, "the owner must filter finite alternatives before returning record payloads")
-	require.Len(t, reads[0].request.Conditions, 1)
-	require.Equal(t, fetch.AnyEqualStrings([]string{"bar", "foo"}), reads[0].request.Conditions[0].AnyEqual)
+	require.NotEmpty(t, reads)
+	var rows int
+	for _, read := range reads {
+		rows += read.rows
+		require.Len(t, read.request.Conditions, 1)
+		require.Equal(t, fetch.AnyEqualStrings([]string{"bar", "foo"}), read.request.Conditions[0].AnyEqual)
+	}
+	require.Equal(t, 2, rows, "the owner must filter finite alternatives before returning record payloads")
 }
 
 func TestTraceHintsReachPeer(t *testing.T) {

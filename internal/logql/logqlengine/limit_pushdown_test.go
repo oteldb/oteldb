@@ -7,10 +7,24 @@ import (
 	"github.com/go-faster/errors"
 	"github.com/stretchr/testify/require"
 
+	"github.com/oteldb/oteldb/internal/iterators"
 	"github.com/oteldb/oteldb/internal/logql"
 	"github.com/oteldb/oteldb/internal/logql/logqlengine/logqlerrors"
 	"github.com/oteldb/oteldb/internal/logql/logqlengine/logqlpattern"
 )
+
+func TestEntryIteratorStopsInputAtLimit(t *testing.T) {
+	t.Parallel()
+
+	input := iterators.Slice([]Entry{{Line: "first"}, {Line: "second"}})
+	limited := entryIterator{iter: input, prefilter: NopProcessor, pipeline: NopProcessor, limit: 1}
+	var entry Entry
+	require.True(t, limited.Next(&entry))
+	require.Equal(t, "first", entry.Line)
+	require.False(t, limited.Next(&entry))
+	require.True(t, input.Next(&entry))
+	require.Equal(t, "second", entry.Line)
+}
 
 func mustPattern(t *testing.T, input string) logqlpattern.Pattern {
 	t.Helper()

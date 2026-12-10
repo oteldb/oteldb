@@ -82,6 +82,13 @@ type PipelineNode interface {
 	EvalPipeline(ctx context.Context, params EvalParams) (EntryIterator, error)
 }
 
+// WindowedPipelineNode can read ordered entries in bounded windows when the caller applies
+// a limit after processing the entries.
+type WindowedPipelineNode interface {
+	PipelineNode
+	EvalWindowedPipeline(ctx context.Context, params EvalParams) (EntryIterator, error)
+}
+
 // SampleNode represents a log sampling node.
 type SampleNode interface {
 	Node
