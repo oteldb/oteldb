@@ -1045,6 +1045,8 @@ github.com/oracle/oci-go-sdk/v65 v65.127.0/go.mod h1:YmvgbsnUfrsiJ410XAGQ1BRsrUY
 github.com/orisano/pixelmatch v0.0.0-20220722002657-fb0b55479cde/go.mod h1:nZgzbfBr3hhjoZnS66nKrHmduYNpc34ny7RK4z5/HM0=
 github.com/oteldb/storage v0.58.1-0.20261210084601-05e8746365cd h1:Mzk8tkP5X+eAVEe/G3hGflhIQtbphOAqiDveuoCTO3M=
 github.com/oteldb/storage v0.58.1-0.20261210084601-05e8746365cd/go.mod h1:QzdQIOeJouUEG2tSLdd2Xj3/WjyOZCuTchvhrhX1NzI=
+github.com/oteldb/storage v0.58.1-0.20261210122023-eea956b5ce3b h1:lS9I132Lok+OhRURLHHP1xg3SRN/Auh5uaslxtunTrg=
+github.com/oteldb/storage v0.58.1-0.20261210122023-eea956b5ce3b/go.mod h1:tDfen8uJqyCLuYJm2j85M7Ws+n/T04yJabhZdbLfbxI=
 github.com/outscale/osc-sdk-go/v2 v2.35.0 h1:bKR94p9KCc8ybu36k4RS5RDkC9p/7W//78CXPtOyXPo=
 github.com/outscale/osc-sdk-go/v2 v2.35.0/go.mod h1:6J8WRznaSIEXXVHhhTXisGJQgvE5fYzbf8hAw7YIGfQ=
 github.com/ovh/go-ovh v1.9.0 h1:6K8VoL3BYjVV3In9tPJUdT7qMx9h0GExN9EXx1r2kKE=
