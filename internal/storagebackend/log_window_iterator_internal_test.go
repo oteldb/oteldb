@@ -35,7 +35,7 @@ func TestLogWindowIteratorBoundaries(t *testing.T) {
 					Start: time.Unix(0, start), End: time.Unix(0, start+4), Direction: tc.direction, Limit: -1,
 				},
 				width: 2 * time.Nanosecond,
-				fetch: func(p logqlengine.EvalParams) (logqlengine.EntryIterator, error) {
+				fetch: func(p logqlengine.EvalParams) (*logEntries, error) {
 					lo, hi := p.Start.UnixNano()-start, p.End.UnixNano()-start
 					bounds = append(bounds, [2]int64{lo, hi})
 					var result []logqlengine.Entry
@@ -44,7 +44,7 @@ func TestLogWindowIteratorBoundaries(t *testing.T) {
 							result = append(result, logqlengine.Entry{Timestamp: otelstorage.Timestamp(start + ts)})
 						}
 					}
-					return iterators.Slice(result), nil
+					return &logEntries{remaining: result}, nil
 				},
 			}
 
@@ -58,4 +58,41 @@ func TestLogWindowIteratorBoundaries(t *testing.T) {
 			require.Equal(t, want, got)
 		})
 	}
+}
+
+func TestLogWindowPipelineBatches(t *testing.T) {
+	t.Parallel()
+
+	const start = 1_700_000_000_000_000_000
+	calls := 0
+	i := logWindowIterator{
+		remaining: logqlengine.EvalParams{Start: time.Unix(0, start), End: time.Unix(0, start+1)},
+		width:     time.Nanosecond,
+		fetch: func(logqlengine.EvalParams) (*logEntries, error) {
+			calls++
+			return &logEntries{remaining: []logqlengine.Entry{{Line: "a"}, {Line: "oversized"}, {Line: "b"}, {Line: "c"}}}, nil
+		},
+	}
+
+	for window := 1; window <= 2; window++ {
+		for _, tt := range []struct {
+			rows int
+			want []logqlengine.Entry
+			size int
+		}{
+			{rows: 5, want: []logqlengine.Entry{{Line: "a"}}, size: 1},
+			{rows: 5, want: []logqlengine.Entry{{Line: "oversized"}}, size: 9},
+			{rows: 1, want: []logqlengine.Entry{{Line: "b"}}, size: 1},
+			{rows: 5, want: []logqlengine.Entry{{Line: "c"}}, size: 1},
+		} {
+			batch, size, _ := i.NextPipelineBatch(tt.rows, 2)
+			require.Equal(t, tt.want, batch)
+			require.Equal(t, tt.size, size)
+			require.Equal(t, window, calls)
+		}
+	}
+	batch, _, _ := i.NextPipelineBatch(5, 2)
+	require.Empty(t, batch)
+	require.NoError(t, i.Err())
+	require.NoError(t, i.Close())
 }

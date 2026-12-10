@@ -15,7 +15,10 @@ const (
 	maxLogWindow     = 5 * time.Minute
 )
 
-var _ logqlengine.WindowedPipelineNode = (*logStreamNode)(nil)
+var (
+	_ logqlengine.WindowedPipelineNode  = (*logStreamNode)(nil)
+	_ logqlengine.PipelineBatchIterator = (*logWindowIterator)(nil)
+)
 
 // EvalWindowedPipeline implements [logqlengine.WindowedPipelineNode].
 func (n *logStreamNode) EvalWindowedPipeline(ctx context.Context, params logqlengine.EvalParams) (logqlengine.EntryIterator, error) {
@@ -26,11 +29,11 @@ func (n *logStreamNode) EvalWindowedPipeline(ctx context.Context, params logqlen
 	return &logWindowIterator{
 		remaining: params,
 		width:     initialLogWindow,
-		fetch: func(window logqlengine.EvalParams) (logqlengine.EntryIterator, error) {
+		fetch: func(window logqlengine.EvalParams) (*logEntries, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			return n.EvalPipeline(ctx, window)
+			return n.evalEntries(ctx, window)
 		},
 	}, nil
 }
@@ -39,22 +42,28 @@ type logWindowIterator struct {
 	remaining   logqlengine.EvalParams
 	width       time.Duration
 	growthDelay int
-	fetch       func(logqlengine.EvalParams) (logqlengine.EntryIterator, error)
-	current     logqlengine.EntryIterator
+	fetch       func(logqlengine.EvalParams) (*logEntries, error)
+	current     *logEntries
 	err         error
 }
 
 func (i *logWindowIterator) Next(e *logqlengine.Entry) bool {
+	return i.ready() && i.current.Next(e)
+}
+
+func (i *logWindowIterator) NextPipelineBatch(maxRows, maxBytes int) ([]logqlengine.Entry, int, *readbudget.Budget) {
+	if !i.ready() {
+		return nil, 0, nil
+	}
+	return i.current.NextPipelineBatch(maxRows, maxBytes)
+}
+
+func (i *logWindowIterator) ready() bool {
 	for i.fetch != nil && i.err == nil {
-		if i.current != nil {
-			if i.current.Next(e) {
-				return true
-			}
-			i.err = errors.Join(i.current.Err(), i.closeCurrent())
-			if i.err != nil {
-				return false
-			}
+		if i.current != nil && len(i.current.remaining) > 0 {
+			return true
 		}
+		i.current = nil
 		if i.remaining.End.Before(i.remaining.Start) {
 			return false
 		}
@@ -63,7 +72,7 @@ func (i *logWindowIterator) Next(e *logqlengine.Entry) bool {
 	return false
 }
 
-func (i *logWindowIterator) nextWindow() (logqlengine.EntryIterator, error) {
+func (i *logWindowIterator) nextWindow() (*logEntries, error) {
 	for {
 		window := i.remaining
 		// Bounds are inclusive. Keep all entries with a given timestamp in one window.
@@ -108,14 +117,6 @@ func (i *logWindowIterator) Err() error { return i.err }
 
 func (i *logWindowIterator) Close() error {
 	i.fetch = nil
-	return i.closeCurrent()
-}
-
-func (i *logWindowIterator) closeCurrent() error {
-	if i.current == nil {
-		return nil
-	}
-	err := i.current.Close()
 	i.current = nil
-	return err
+	return nil
 }

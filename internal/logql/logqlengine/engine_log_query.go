@@ -3,6 +3,7 @@ package logqlengine
 import (
 	"cmp"
 	"context"
+	"runtime"
 	"slices"
 	"time"
 
@@ -216,6 +217,15 @@ func (n *ProcessorNode) evalPipeline(ctx context.Context, params EvalParams, win
 		return nil, err
 	}
 
+	if input, ok := iter.(PipelineBatchIterator); ok && params.Limit <= 0 {
+		workers := min(runtime.GOMAXPROCS(0), maxPipelineWorkers)
+		if labels := n.parallelPipelineLabels(); workers > 1 && labels > 0 {
+			return &parallelPipelineIterator{
+				ctx: ctx, input: input, pipeline: pipeline, labels: labels,
+				slots: pipelineSlots, workers: workers,
+			}, nil
+		}
+	}
 	return &entryIterator{
 		iter:        iter,
 		prefilter:   n.Prefilter,

@@ -17,6 +17,7 @@ import (
 
 	"github.com/oteldb/storage"
 	"github.com/oteldb/storage/query/fetch"
+	"github.com/oteldb/storage/readbudget"
 	"github.com/oteldb/storage/signal"
 	siglog "github.com/oteldb/storage/signal/log"
 
@@ -87,7 +88,15 @@ func (n *logStreamNode) Traverse(cb logqlengine.NodeVisitor) error { return cb(n
 // when the selector is fully pushed, so no post-fetch filter can reduce the result below the limit.
 // The fetch answers with a superset (it keeps every row tying at the boundary timestamp), so the
 // sort+truncate below still decides the exact result.
-func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.EvalParams) (_ logqlengine.EntryIterator, rerr error) {
+func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.EvalParams) (logqlengine.EntryIterator, error) {
+	entries, err := n.evalEntries(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
+func (n *logStreamNode) evalEntries(ctx context.Context, params logqlengine.EvalParams) (_ *logEntries, rerr error) {
 	ctx, span := n.q.b.tracer.Start(ctx, "storagebackend.logs.eval")
 	defer func() { xspan.End(span, rerr) }()
 	ctx = n.q.b.queryContext(ctx)
@@ -115,7 +124,7 @@ func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.Eva
 		entries = entries[:params.Limit]
 	}
 	span.SetAttributes(attribute.Int("storage.entries", len(entries)))
-	return iterators.Slice(entries), nil
+	return &logEntries{remaining: entries, budget: readbudget.From(ctx)}, nil
 }
 
 // fetchOptions are the per-call knobs of [logStreamNode.fetchBatches].
