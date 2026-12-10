@@ -86,6 +86,8 @@ type Config struct {
 	MergeMemoryBytes *xbytes.Bytes `json:"merge_memory_bytes" yaml:"merge_memory_bytes"`
 	// MergeConcurrency limits background compaction across engines. Zero uses the storage default.
 	MergeConcurrency int `json:"merge_concurrency" yaml:"merge_concurrency"`
+	// MetricCompactionDuplicatePolicy controls raw duplicate precedence on standalone file stores.
+	MetricCompactionDuplicatePolicy storage.MetricCompactionDuplicatePolicy `json:"metric_compaction_duplicate_policy" yaml:"metric_compaction_duplicate_policy"`
 	// LogMerge tunes the output of horizontal log compaction.
 	LogMerge LogMergeConfig `json:"log_merge,omitzero" yaml:"log_merge,omitempty"`
 	// RecordVerticalMergeSignals selects log, trace, and exemplar compaction on file backends.
@@ -252,6 +254,11 @@ func (cfg *Config) validate() error {
 	}
 	if cfg.MergeConcurrency < 0 {
 		return errors.New("merge_concurrency must not be negative")
+	}
+	switch cfg.MetricCompactionDuplicatePolicy {
+	case "", storage.MetricCompactionDuplicateAny, storage.MetricCompactionDuplicateLastWriteWins:
+	default:
+		return errors.Errorf("metric_compaction_duplicate_policy: expected any or last_write_wins, got %q", cfg.MetricCompactionDuplicatePolicy)
 	}
 	if cfg.MetricPressureGenerations < 0 || cfg.MetricPressureGenerations > 2 {
 		return errors.New("metric_pressure_generations must be zero, one or two")
