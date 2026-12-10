@@ -323,8 +323,12 @@ residual for identity enumeration; they cannot be applied as stream attributes.
 - **Bounded generation overlap** defaults to two frozen
   generations to build independently, with ordered catalog publication and WAL checkpoints.
   Set `storage.metric_pressure_generations: 1` to allow one frozen generation.
-  The resident target applies to all generations together. Merges that could change duplicate
-  precedence are deferred. Disjoint time/series ranges retain overlap.
+  The resident target applies to all generations together. Disjoint time/series ranges retain overlap.
+- **Metric compaction duplicate policy.** `storage.metric_compaction_duplicate_policy` defaults to
+  `any` for ordinary background compaction of known-raw metrics on standalone file stores. A
+  conflicting duplicate can return a different value after compaction. Set `last_write_wins` to
+  preserve the newest value across future compactions. A later policy change cannot restore
+  discarded values.
 - **Metric chunks** on durable backends pack up to 32 adjacent
   one-point series in a flush chunk and give longer series dedicated chunks. Point reads use exact
   index ranges and can decode neighboring rows. Upgrade readers before enabling shared chunks.

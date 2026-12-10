@@ -203,6 +203,7 @@ func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	if !cfg.ReadOnly {
 		opts.MetricPressureGenerations = cfg.MetricPressureGenerations
 		opts.MergeConcurrency = cfg.MergeConcurrency
+		opts.MetricCompactionDuplicatePolicy = cfg.MetricCompactionDuplicatePolicy
 		opts.RecordVerticalMerge = cfg.RecordVerticalMerge
 	}
 	if cfg.MetricResidentHeadBytes != nil {
