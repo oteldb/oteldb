@@ -143,7 +143,10 @@ type ProcessorNode struct {
 	EnableOTELAdapter bool
 }
 
-var _ PipelineNode = (*ProcessorNode)(nil)
+var (
+	_ PipelineNode         = (*ProcessorNode)(nil)
+	_ WindowedPipelineNode = (*ProcessorNode)(nil)
+)
 
 func (e *Engine) buildPipelineNode(ctx context.Context, sel logql.Selector, stages []logql.PipelineStage) (PipelineNode, error) {
 	cond, err := extractQueryConditions(e.querierCaps, sel)
@@ -183,6 +186,15 @@ func (n *ProcessorNode) Traverse(cb NodeVisitor) error {
 
 // EvalPipeline implements [PipelineNode].
 func (n *ProcessorNode) EvalPipeline(ctx context.Context, params EvalParams) (EntryIterator, error) {
+	return n.evalPipeline(ctx, params, false)
+}
+
+// EvalWindowedPipeline keeps one compiled pipeline alive across the input's windows.
+func (n *ProcessorNode) EvalWindowedPipeline(ctx context.Context, params EvalParams) (EntryIterator, error) {
+	return n.evalPipeline(ctx, params, true)
+}
+
+func (n *ProcessorNode) evalPipeline(ctx context.Context, params EvalParams, windowed bool) (EntryIterator, error) {
 	pipeline, err := BuildPipeline(n.Pipeline...)
 	if err != nil {
 		return nil, errors.Wrap(err, "build pipeline")
@@ -191,12 +203,13 @@ func (n *ProcessorNode) EvalPipeline(ctx context.Context, params EvalParams) (En
 	// A stage that drops entries can discard any of the storage top-N. Read unlimited inputs,
 	// one window at a time when supported, and count only entries that survive the pipeline.
 	qparams := params
-	eval := n.Input.EvalPipeline
 	if !n.keepsEveryEntry() {
 		qparams.Limit = -1
-		if input, ok := n.Input.(WindowedPipelineNode); ok && params.Limit > 0 {
-			eval = input.EvalWindowedPipeline
-		}
+		windowed = windowed || params.Limit > 0
+	}
+	eval := n.Input.EvalPipeline
+	if input, ok := n.Input.(WindowedPipelineNode); ok && windowed {
+		eval = input.EvalWindowedPipeline
 	}
 	iter, err := eval(ctx, qparams)
 	if err != nil {

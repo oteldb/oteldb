@@ -128,4 +128,16 @@ func TestSplitFilteredLogLimitWithinBudget(t *testing.T) {
 			t.Logf("Owner sent %d candidate rows after %d budget rejections", rows.Load(), rejected.Load())
 		})
 	}
+
+	t.Run("count by extracted repo", func(t *testing.T) {
+		resp, err := client.Query(t.Context(), lokiapi.QueryParams{
+			Query: `sum by (repo) (count_over_time({job="archive"} | json repo="repo" | repo!="" [1h]))`,
+			Time:  lokiapi.NewOptLokiTime(asLokiTime(pcommon.NewTimestampFromTime(end))),
+		})
+		require.NoError(t, err)
+		vector, ok := resp.Data.GetVectorResult()
+		require.True(t, ok)
+		require.Len(t, vector.Result, 1)
+		require.Equal(t, "24", vector.Result[0].Value.V)
+	})
 }
