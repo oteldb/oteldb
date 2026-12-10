@@ -3,6 +3,10 @@ package storagebackend
 import (
 	"context"
 
+	"github.com/go-faster/errors"
+
+	"github.com/oteldb/storage/cluster"
+	"github.com/oteldb/storage/signal"
 	siglog "github.com/oteldb/storage/signal/log"
 
 	"github.com/oteldb/oteldb/internal/logstorage"
@@ -13,6 +17,22 @@ import (
 // they need an enumeration path of their own.
 func isLevelLabelName(name string) bool {
 	return name == logstorage.LabelSeverity || name == logstorage.LabelDetectedLevel
+}
+
+type logSeveritySource interface {
+	HasLogSeverity(context.Context, signal.TenantID, int64, int64) (bool, error)
+}
+
+func (q *LogQuerier) hasLogSeverity(ctx context.Context, opts logstorage.LabelsOptions) (bool, error) {
+	if src, ok := q.b.src.(logSeveritySource); ok && len(opts.Query.Matchers) == 0 {
+		lo, hi := seriesWindow(opts.Start, opts.End)
+		present, err := src.HasLogSeverity(ctx, q.b.tenant, lo, hi)
+		if !errors.Is(err, cluster.ErrLogSeverityUnsupported) {
+			return present, err
+		}
+	}
+	levels, err := q.levelValues(ctx, opts)
+	return len(levels) != 0, err
 }
 
 // levelValues returns the distinct levels the records matching opts were written with, spelled as

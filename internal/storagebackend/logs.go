@@ -733,14 +733,11 @@ func (q *LogQuerier) LabelNames(ctx context.Context, opts logstorage.LabelsOptio
 			}
 		}
 	}
-	// Severity is a record column, so neither enumeration above reaches it. Report the level labels
-	// only when the window holds records that set one, which costs the same projected read that
-	// answers their values.
-	levels, err := q.levelValues(ctx, opts)
+	hasSeverity, err := q.hasLogSeverity(ctx, opts)
 	if err != nil {
-		return nil, errors.Wrap(err, "level values")
+		return nil, errors.Wrap(err, "level presence")
 	}
-	if len(levels) > 0 {
+	if hasSeverity {
 		for _, name := range []string{logstorage.LabelSeverity, logstorage.LabelDetectedLevel} {
 			names[name] = struct{}{}
 		}
