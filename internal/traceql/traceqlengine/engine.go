@@ -32,9 +32,9 @@ type Options struct {
 	TracerProvider trace.TracerProvider
 	// MetricsMaxSteps bounds the range evaluation grid. Defaults to 11,000.
 	MetricsMaxSteps int
-	// MetricsMaxSeries bounds first-stage groups. Defaults to 10,000.
+	// MetricsMaxSeries bounds output series and intermediate quantile buckets. Defaults to 10,000.
 	MetricsMaxSeries int
-	// MetricsMaxSamples bounds bucket values across query operands. Defaults to 1,000,000.
+	// MetricsMaxSamples bounds numeric cells across query operands. Defaults to 1,000,000.
 	MetricsMaxSamples int
 	// MetricsMaxSpans bounds spans inspected across query operands. Defaults to 1,000,000.
 	MetricsMaxSpans int

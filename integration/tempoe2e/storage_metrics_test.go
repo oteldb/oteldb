@@ -110,8 +110,93 @@ func TestStorageBackendMetricsHTTP(t *testing.T) {
 				})
 			}
 			checkMetricsInstant(t, client, base)
+			checkDurationMetrics(t, client, base)
 		})
 	}
+}
+
+func checkDurationMetrics(t *testing.T, client *tempoapi.Client, base time.Time) {
+	t.Helper()
+	const (
+		selector = `{resource.service.name="checkout"}`
+		by       = ` by(resource.service.name)`
+		b20      = (1 << 20) / 1e9
+		b28      = (1 << 28) / 1e9
+		b29      = (1 << 29) / 1e9
+		b30      = (1 << 30) / 1e9
+		b31      = (1 << 31) / 1e9
+	)
+	for _, tt := range []struct {
+		name, query, label string
+		want               map[float64][]float64
+	}{
+		{"duration histogram", selector + ` | histogram_over_time(duration)` + by, "__bucket", map[float64][]float64{
+			b20: {0, 0, 0, 0, 1, 0},
+			b28: {1, 0, 0, 0, 0, 0},
+			b29: {0, 1, 0, 0, 0, 0},
+			b30: {1, 1, 0, 0, 0, 0},
+			b31: {0, 0, 1, 0, 0, 0},
+		}},
+		{"duration percentiles", selector + ` | quantile_over_time(duration, .99, .5, .9, .5)` + by, "p", map[float64][]float64{
+			.5:  {b28, b29, b31, 0, b20, 0},
+			.9:  {b30, b30, b31, 0, b20, 0},
+			.99: {b30, b30, b31, 0, b20, 0},
+		}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			params := tempoapi.QueryRangeParams{
+				Q: tt.query, Start: tempoTime(base), End: tempoTime(base.Add(75 * time.Second)),
+				Step: tempoapi.NewOptPrometheusDuration("15s"),
+			}
+			result, err := client.QueryRange(t.Context(), params)
+			require.NoError(t, err)
+			params.Q += ` with(sample=true)`
+			hinted, err := client.QueryRange(t.Context(), params)
+			require.NoError(t, err)
+			require.Equal(t, result.Series, hinted.Series)
+			got := map[float64][]float64{}
+			for _, series := range result.Series {
+				require.Len(t, series.Labels, 2)
+				var value float64
+				for _, label := range series.Labels {
+					switch label.Key {
+					case "resource.service.name":
+						require.Equal(t, "checkout", label.Value.StringValue.StringValue)
+					case tt.label:
+						require.Equal(t, tempoapi.DoubleValueAnyValue, label.Value.Type)
+						value = label.Value.DoubleValue.DoubleValue
+					default:
+						t.Fatalf("unexpected label %q", label.Key)
+					}
+				}
+				require.NotContains(t, got, value)
+				vals := make([]float64, len(series.Samples))
+				for i, sample := range series.Samples {
+					require.Equal(t, int(base.Add(time.Duration(i)*15*time.Second).UnixMilli()), sample.TimestampMs.Value)
+					require.True(t, sample.Value.Set)
+					vals[i] = sample.Value.Value
+				}
+				got[value] = vals
+			}
+			require.Equal(t, tt.want, got)
+		})
+	}
+	t.Run("instant percentiles", func(t *testing.T) {
+		result, err := client.Query(t.Context(), tempoapi.QueryParams{
+			Q:     selector + ` | quantile_over_time(duration, .5, .99) with(sample=false)`,
+			Start: tempoTime(base), End: tempoTime(base.Add(75 * time.Second)),
+		})
+		require.NoError(t, err)
+		got := map[float64]float64{}
+		for _, series := range result.Series {
+			require.Len(t, series.Labels, 1)
+			require.Equal(t, "p", series.Labels[0].Key)
+			require.Equal(t, tempoapi.DoubleValueAnyValue, series.Labels[0].Value.Type)
+			require.True(t, series.Value.Set)
+			got[series.Labels[0].Value.DoubleValue.DoubleValue] = series.Value.Value
+		}
+		require.Equal(t, map[float64]float64{.5: b29, .99: b31}, got)
+	})
 }
 
 func metricsTraceFixture(base time.Time) ptrace.Traces {

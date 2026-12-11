@@ -81,7 +81,8 @@ func TestMetricsHTTPErrors(t *testing.T) {
 		{"syntax", `{} | rate(`, "15s", false, http.StatusBadRequest},
 		{"duration aggregation", `{} | avg_over_time(duration)`, "15s", false, http.StatusNotImplemented},
 		{"compare", `{} | compare({status=error})`, "15s", false, http.StatusNotImplemented},
-		{"sampling", `{} | rate() with(sample=true)`, "15s", false, http.StatusNotImplemented},
+		{"fixed sampling", `{} | rate() with(sample=0.1)`, "15s", false, http.StatusNotImplemented},
+		{"extrapolation", `{} | rate() with(sample=true,extrapolate=true)`, "15s", false, http.StatusNotImplemented},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			start, end := base, base.Add(time.Minute)
