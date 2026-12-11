@@ -31,10 +31,12 @@ func TestLogWindowIteratorBoundaries(t *testing.T) {
 
 			var bounds [][2]int64
 			i := logWindowIterator{
-				remaining: logqlengine.EvalParams{
-					Start: time.Unix(0, start), End: time.Unix(0, start+4), Direction: tc.direction, Limit: -1,
+				windows: logWindows{
+					remaining: logqlengine.EvalParams{
+						Start: time.Unix(0, start), End: time.Unix(0, start+4), Direction: tc.direction, Limit: -1,
+					},
+					width: 2 * time.Nanosecond,
 				},
-				width: 2 * time.Nanosecond,
 				fetch: func(p logqlengine.EvalParams) (*logEntries, error) {
 					lo, hi := p.Start.UnixNano()-start, p.End.UnixNano()-start
 					bounds = append(bounds, [2]int64{lo, hi})
@@ -66,8 +68,7 @@ func TestLogWindowPipelineBatches(t *testing.T) {
 	const start = 1_700_000_000_000_000_000
 	calls := 0
 	i := logWindowIterator{
-		remaining: logqlengine.EvalParams{Start: time.Unix(0, start), End: time.Unix(0, start+1)},
-		width:     time.Nanosecond,
+		windows: logWindows{remaining: logqlengine.EvalParams{Start: time.Unix(0, start), End: time.Unix(0, start+1)}, width: time.Nanosecond},
 		fetch: func(logqlengine.EvalParams) (*logEntries, error) {
 			calls++
 			return &logEntries{remaining: []logqlengine.Entry{{Line: "a"}, {Line: "oversized"}, {Line: "b"}, {Line: "c"}}}, nil

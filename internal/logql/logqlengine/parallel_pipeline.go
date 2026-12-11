@@ -37,31 +37,35 @@ type PipelineBatchIterator interface {
 // stages are immutable, and each JSON decode owns its scratch. The number of output labels
 // bounds additional workspace; implicit JSON, templates and cross-entry stages run serially.
 func (n *ProcessorNode) parallelPipelineLabels() int {
+	labels, _ := n.pipelineLabelCount()
+	return labels
+}
+
+func (n *ProcessorNode) pipelineLabelCount() (labels int, supported bool) {
 	if n.EnableOTELAdapter || (n.Prefilter != nil && n.Prefilter != NopProcessor) {
-		return 0
+		return 0, false
 	}
-	labels := 0
 	for _, stage := range n.Pipeline {
 		switch stage := stage.(type) {
 		case *logql.JSONExpressionParser:
 			count := len(stage.Exprs) + len(stage.Labels)
 			if count == 0 {
-				return 0
+				return 0, false
 			}
 			labels += count
 		case *logql.LineFilter:
 		case *logql.LabelFilter:
 			if _, ok := logql.UnparenLabelPredicate(stage.Pred).(*logql.LabelMatcher); !ok {
-				return 0
+				return 0, false
 			}
 		default:
-			return 0
+			return 0, false
 		}
 	}
 	if labels > 8 {
-		return 0
+		return 0, false
 	}
-	return labels
+	return labels, true
 }
 
 type parallelPipelineIterator struct {

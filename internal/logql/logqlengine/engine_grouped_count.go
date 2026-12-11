@@ -67,13 +67,20 @@ func (n *VectorAggregation) evalGroupedCount(ctx context.Context, params MetricP
 	// The outer sum can count all surviving rows directly under its final grouping.
 	qrange := rn.Expr.Range
 	start, end := rangeEvaluationBounds(params, qrange)
-	iter, err := sampler.evalSample(ctx, EvalParams{
+	eval := EvalParams{
 		Start:                start.Add(-qrange.Range),
 		End:                  end,
 		Step:                 params.Step,
 		Direction:            DirectionForward,
+		Limit:                -1,
 		BodyProjectionLabels: bodyProjectionLabels(sampler.Input, by),
-	}, by)
+	}
+	if start.Equal(end) {
+		if iter, used, err := evalColumnCount(ctx, sampler.Input, eval, by); used {
+			return iter, true, err
+		}
+	}
+	iter, err := sampler.evalSample(ctx, eval, by)
 	if err != nil {
 		return nil, true, err
 	}

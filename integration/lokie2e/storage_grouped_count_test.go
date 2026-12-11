@@ -8,6 +8,8 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.opentelemetry.io/collector/pdata/pcommon"
 	"go.opentelemetry.io/collector/pdata/plog"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/oteldb/storage"
 	"github.com/oteldb/storage/signal"
@@ -97,7 +99,7 @@ func TestLogCountByParsedRepo(t *testing.T) {
 	}
 }
 
-func TestLogCountWithBatchedJSONPipeline(t *testing.T) {
+func TestLogCountWithColumnJSONPipeline(t *testing.T) {
 	t.Parallel()
 	store, err := storage.InMemory()
 	require.NoError(t, err)
@@ -133,7 +135,10 @@ func TestLogCountWithBatchedJSONPipeline(t *testing.T) {
 
 	querier := backend.Logs()
 	optimizers := append(logqlengine.DefaultOptimizers(), &storagebackend.LogQLOptimizer{})
-	client := setupDBWithOptimizers(t, integration.TraceProvider(t), querier, querier, optimizers)
+	recorder := tracetest.NewSpanRecorder()
+	tracer := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder))
+	t.Cleanup(func() { require.NoError(t, tracer.Shutdown(context.Background())) })
+	client := setupDBWithOptimizers(t, tracer, querier, querier, optimizers)
 	resp, err := client.Query(t.Context(), lokiapi.QueryParams{
 		Query: `sum by (repo) (count_over_time({job="archive"} | json repo="repo.name" | repo!="" | __error__="" [5s]))`,
 		Time:  lokiapi.NewOptLokiTime(asLokiTime(pcommon.NewTimestampFromTime(start.Add(time.Second)))),
@@ -147,4 +152,11 @@ func TestLogCountWithBatchedJSONPipeline(t *testing.T) {
 		got[labels["repo"]] = row.Value.V
 	}
 	require.Equal(t, map[string]string{"org/parsed": "1025", "org/stored": "1025"}, got)
+	var events []string
+	for _, span := range recorder.Ended() {
+		for _, event := range span.Events() {
+			events = append(events, event.Name)
+		}
+	}
+	require.Contains(t, events, "logql.pipeline.columns")
 }
