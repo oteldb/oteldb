@@ -20,6 +20,8 @@ type Spanset struct {
 	RootSpanName    string
 	RootServiceName string
 	TraceDuration   time.Duration
+
+	tree *spanTree
 }
 
 func (set Spanset) evaluateCtx() EvaluateCtx {
@@ -74,6 +76,10 @@ func buildStage(stage traceql.PipelineStage) (Processor, error) {
 		return buildSpansetExpr(stage)
 	case *traceql.ScalarFilter:
 		return buildScalarFilter(stage)
+	case *traceql.SelectOperation:
+		// Search projects the requested attributes when serializing each span.
+		_, err := buildSearchSelect(stage)
+		return NopProcessor, err
 	default:
 		return nil, &UnsupportedError{Msg: fmt.Sprintf("unsupported stage %T", stage)}
 	}

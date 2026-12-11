@@ -52,6 +52,7 @@ func TestBuildSpansetOpEmptySide(t *testing.T) {
 		traceql.SpansetOpChild,
 		traceql.SpansetOpSibling,
 		traceql.SpansetOpDescendant,
+		traceql.SpansetOpUnionDescendant,
 		traceql.SpansetOpAnd,
 		traceql.SpansetOpUnion,
 	}
@@ -72,7 +73,7 @@ func TestBuildSpansetOpEmptySide(t *testing.T) {
 					fn, err := buildSpansetOp(op)
 					require.NoError(t, err)
 
-					result, err := fn(tt.a, tt.b)
+					result, err := fn(Spanset{}, tt.a, tt.b)
 					require.NoError(t, err)
 					if op == traceql.SpansetOpUnion && (len(tt.a) > 0 || len(tt.b) > 0) {
 						// Union keeps whatever the non-empty side has.
@@ -92,6 +93,7 @@ func TestBuildSpansetOpMultipleSpansets(t *testing.T) {
 		traceql.SpansetOpChild,
 		traceql.SpansetOpSibling,
 		traceql.SpansetOpDescendant,
+		traceql.SpansetOpUnionDescendant,
 	}
 	one := []Spanset{{Spans: generateSpans([]spanIDs{{id: 1}}, "set")}}
 	two := append(slices.Clone(one), Spanset{Spans: generateSpans([]spanIDs{{id: 2}}, "set")})
@@ -110,7 +112,7 @@ func TestBuildSpansetOpMultipleSpansets(t *testing.T) {
 				{"Both", two, two},
 			} {
 				t.Run(tt.name, func(t *testing.T) {
-					_, err := fn(tt.a, tt.b)
+					_, err := fn(Spanset{}, tt.a, tt.b)
 					require.Error(t, err)
 				})
 			}
@@ -242,14 +244,10 @@ func TestDescendantSpans(t *testing.T) {
 	}
 	for i, tt := range tests {
 		t.Run(fmt.Sprintf("Test%d", i+1), func(t *testing.T) {
-			result := descendantSpans(
-				Spanset{
-					Spans: generateSpans(tt.left, "left"),
-				},
-				Spanset{
-					Spans: generateSpans(tt.right, "right"),
-				},
-			)
+			left := generateSpans(tt.left, "left")
+			right := generateSpans(tt.right, "right")
+			tree := spanTree{spans: append(slices.Clone(left), right...)}
+			result := tree.descendantSpans(left, right, false)
 
 			var got []uint64
 			for _, span := range result {
@@ -259,6 +257,26 @@ func TestDescendantSpans(t *testing.T) {
 			require.Equal(t, tt.wantResult, got)
 		})
 	}
+}
+
+func TestDescendantSpansThroughUnselectedSpans(t *testing.T) {
+	t.Parallel()
+	all := generateSpans([]spanIDs{
+		{id: 1},
+		{id: 2, parent: 1},
+		{id: 3, parent: 2},
+		{id: 4, parent: 3},
+		{id: 5},
+		{id: 6, parent: 5},
+		{id: 7, parent: 8},
+		{id: 8, parent: 7},
+	}, "trace")
+	tree := spanTree{spans: all}
+	left := []tracestorage.Span{all[0], all[2], all[4], all[6]}
+	right := []tracestorage.Span{all[2], all[3], all[4], all[7]}
+	// Two ancestors participate, and the span matched by both sides appears once.
+	require.ElementsMatch(t, []tracestorage.Span{all[2], all[3]}, tree.descendantSpans(left, right, false))
+	require.ElementsMatch(t, []tracestorage.Span{all[0], all[2], all[3]}, tree.descendantSpans(left, right, true))
 }
 
 func TestSiblingSpans(t *testing.T) {
@@ -377,7 +395,6 @@ func TestBuildSpansetOpUnsupported(t *testing.T) {
 		traceql.SpansetOpNotSibling,
 		traceql.SpansetOpUnionChild,
 		traceql.SpansetOpUnionParent,
-		traceql.SpansetOpUnionDescendant,
 		traceql.SpansetOpUnionAncestor,
 		traceql.SpansetOpUnionSibling,
 	}
