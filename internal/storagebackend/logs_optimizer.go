@@ -44,8 +44,8 @@ func (o *LogQLOptimizer) Optimize(_ context.Context, q logqlengine.Query) (logql
 // optimizeSampling rewrites `sum [by (<level labels>)] (count_over_time|bytes_over_time(<bare
 // selector>[w]))` to push the per-(step, level) bucketing into the columnar scan via
 // [bucketSamplingNode]. Summing per-line count/bytes grouped by the outer labels equals summing the
-// raw samples under those labels, so the offload is exact for `sum`. Severity-derived groups use
-// columnar bucketing. Stream-only count groups can use the owner's per-stream aggregates.
+// raw samples under those labels, so the offload is exact for `sum`. Stream groups can use the
+// owner's volume aggregates. Record-varying labels use columnar bucketing.
 func (o *LogQLOptimizer) optimizeSampling(n logqlengine.MetricNode) logqlengine.MetricNode {
 	switch n := n.(type) {
 	case *logqlengine.VectorAggregation:
@@ -79,7 +79,7 @@ func (o *LogQLOptimizer) offloadRangeAggregation(rn *logqlengine.RangeAggregatio
 		return
 	}
 	op, ok := samplingOpFor(rn.Expr)
-	if !ok || (op != countSampling && !levelGrouping(by)) {
+	if !ok {
 		return
 	}
 	sn, ok := rn.Input.(*logqlengine.SamplingNode)
@@ -158,15 +158,11 @@ func (o *LogQLOptimizer) optimizePipeline(n logqlengine.PipelineNode) {
 // The filters stay in the engine pipeline; streamFilters resolves safe stored keys and scopes.
 func labelFilterMatchers(pipeline []logql.PipelineStage) (out []logql.LabelMatcher) {
 	for _, stage := range pipeline {
-		switch stage := stage.(type) {
-		case *logql.LabelFilter:
-			out = appendLabelMatchers(out, stage.Pred)
-		case *logql.LineFilter, *logql.LineFormat, *logql.DecolorizeExpr:
-			// These do not change the stored label set; keep scanning.
-		default:
-			// A parser, label_format, drop/keep, distinct, or unknown stage may change labels, so a
-			// later filter could reference a derived label. Stop offloading here.
-			return out
+		if f, ok := stage.(*logql.LabelFilter); ok {
+			out = appendLabelMatchers(out, f.Pred)
+		}
+		if logql.PipelineStageEffects(stage)&(logql.StageWritesLabels|logql.StageOrderDependent) != 0 {
+			break
 		}
 	}
 	return out
@@ -192,27 +188,14 @@ func appendLabelMatchers(dst []logql.LabelMatcher, pred logql.LabelPredicate) []
 // a pipeline. It stops at the first stage that may rewrite the line, after which earlier-derived
 // conditions no longer hold for the modified line.
 func lineFilterConditions(pipeline []logql.PipelineStage) (conds []fetch.Condition) {
-stageLoop:
 	for _, stage := range pipeline {
-		switch stage := stage.(type) {
-		case *logql.LineFilter:
-			c, ok := lineFilterCondition(stage)
-			if !ok {
-				continue
+		if logql.PipelineStageEffects(stage)&(logql.StageWritesBody|logql.StageOrderDependent) != 0 {
+			break
+		}
+		if filter, ok := stage.(*logql.LineFilter); ok {
+			if condition, ok := lineFilterCondition(filter); ok {
+				conds = append(conds, condition)
 			}
-			conds = append(conds, c)
-		case *logql.JSONExpressionParser,
-			*logql.LogfmtExpressionParser,
-			*logql.RegexpLabelParser,
-			*logql.PatternLabelParser,
-			*logql.LabelFilter,
-			*logql.LabelFormatExpr,
-			*logql.DropLabelsExpr,
-			*logql.KeepLabelsExpr:
-			// These stages parse or filter labels but do not rewrite the line; keep scanning.
-		default:
-			// A stage can rewrite the line or depend on earlier rows, as distinct does.
-			break stageLoop
 		}
 	}
 	return conds

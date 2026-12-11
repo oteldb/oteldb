@@ -9,7 +9,6 @@ import (
 
 	"github.com/oteldb/oteldb/internal/logql"
 	"github.com/oteldb/oteldb/internal/logql/logqlengine"
-	"github.com/oteldb/oteldb/internal/logql/logqlengine/logqlpattern"
 )
 
 // ClickhouseOptimizer replaces LogQL engine execution
@@ -209,7 +208,7 @@ nextStage:
 		// that predicates matches.
 		for label := range labels {
 			if slices.ContainsFunc(pipeline[:i], func(stage logql.PipelineStage) bool {
-				return o.affectsLabel(stage, label)
+				return logql.PipelineStageEffects(stage)&logql.StageOrderDependent != 0 || logql.StageAffectsLabel(stage, label)
 			}) {
 				continue nextStage
 			}
@@ -218,84 +217,6 @@ nextStage:
 		filters = append(filters, f.Pred)
 	}
 	return filters
-}
-
-func (o *ClickhouseOptimizer) affectsLabel(stage logql.PipelineStage, label logql.Label) bool {
-	isErrorLabel := label == logql.ErrorLabel ||
-		label == logql.ErrorDetailsLabel
-
-	inLabelExpr := func(exprs []logql.LabelExtractionExpr, label logql.Label) bool {
-		return slices.ContainsFunc(exprs, func(expr logql.LabelExtractionExpr) bool {
-			return expr.Label == label
-		})
-	}
-
-	parserAffectsLabel := func(isErrorLabel bool, labels []logql.Label, exprs []logql.LabelExtractionExpr) bool {
-		// Parsing might fail.
-		if isErrorLabel {
-			return true
-		}
-
-		// All parsed fields would be added to label set.
-		if len(labels)+len(exprs) == 0 {
-			return true
-		}
-
-		// Any parsed label is affected.
-		return slices.Contains(labels, label) ||
-			inLabelExpr(exprs, label)
-	}
-
-	switch stage := stage.(type) {
-	case *logql.LineFilter:
-		return false
-	case *logql.JSONExpressionParser:
-		return parserAffectsLabel(isErrorLabel, stage.Labels, stage.Exprs)
-	case *logql.LogfmtExpressionParser:
-		return parserAffectsLabel(isErrorLabel, stage.Labels, stage.Exprs)
-	case *logql.RegexpLabelParser:
-		for _, v := range stage.Mapping {
-			if v == label {
-				return true
-			}
-		}
-		return false
-	case *logql.PatternLabelParser:
-		for _, p := range stage.Pattern.Parts {
-			if p.Type == logqlpattern.Capture &&
-				p.Value == string(label) {
-				return true
-			}
-		}
-		return false
-	case *logql.UnpackLabelParser:
-		return true
-	case *logql.LineFormat:
-		return isErrorLabel
-	case *logql.DecolorizeExpr:
-		return false
-	case *logql.LabelFilter:
-		return isErrorLabel && o.failableLabelPredicate(stage.Pred)
-	case *logql.LabelFormatExpr:
-		// Template might fail, occurred error would be added to label set.
-		if len(stage.Values) > 0 && isErrorLabel {
-			return true
-		}
-
-		// Any renamed-to label is affected.
-		if slices.ContainsFunc(stage.Labels, func(expr logql.RenameLabel) bool {
-			return expr.To == label
-		}) {
-			return true
-		}
-
-		// Any formatted label is affected.
-		return slices.ContainsFunc(stage.Values, func(expr logql.LabelTemplate) bool {
-			return expr.Label == label
-		})
-	default:
-		return true
-	}
 }
 
 func (o *ClickhouseOptimizer) collectPredicateLabels(labels map[logql.Label]struct{}, pred logql.LabelPredicate) bool {
@@ -318,42 +239,13 @@ func (o *ClickhouseOptimizer) collectPredicateLabels(labels map[logql.Label]stru
 	}
 }
 
-func (o *ClickhouseOptimizer) failableLabelPredicate(pred logql.LabelPredicate) bool {
-	pred = logql.UnparenLabelPredicate(pred)
-
-	switch pred := pred.(type) {
-	case *logql.LabelPredicateBinOp:
-		return o.failableLabelPredicate(pred.Left) ||
-			o.failableLabelPredicate(pred.Right)
-	case *logql.LabelMatcher:
-		return false
-	default:
-		return true
-	}
-}
-
 func (o *ClickhouseOptimizer) offloadLineFilters(pipeline []logql.PipelineStage) (line []logql.LineFilter) {
-stageLoop:
 	for _, stage := range pipeline {
-		switch stage := stage.(type) {
-		case *logql.LineFilter:
-			if !o.canOffloadLineFilter(stage) {
-				continue
-			}
-			line = append(line, *stage)
-		case *logql.JSONExpressionParser,
-			*logql.LogfmtExpressionParser,
-			*logql.RegexpLabelParser,
-			*logql.PatternLabelParser,
-			*logql.LabelFilter,
-			*logql.LabelFormatExpr,
-			*logql.DropLabelsExpr,
-			*logql.KeepLabelsExpr,
-			*logql.DistinctFilter:
-			// Do nothing on line, just skip.
-		default:
-			// Stage modify the line, can't offload line filters after this stage.
-			break stageLoop
+		if logql.PipelineStageEffects(stage)&(logql.StageWritesBody|logql.StageOrderDependent) != 0 {
+			break
+		}
+		if filter, ok := stage.(*logql.LineFilter); ok && o.canOffloadLineFilter(filter) {
+			line = append(line, *filter)
 		}
 	}
 	return line

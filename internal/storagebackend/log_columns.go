@@ -48,7 +48,11 @@ func (n *logStreamNode) ReadLogColumns(ctx context.Context, params logqlengine.E
 }
 
 func (n *logStreamNode) logColumnInput(batch *fetch.Batch) logqlengine.LogColumnInput {
-	cols := newLogColumns(batch)
+	return n.projectedLogColumnInput(batch, nil)
+}
+
+func (n *logStreamNode) projectedLogColumnInput(batch *fetch.Batch, projection logLabelProjection) logqlengine.LogColumnInput {
+	cols := newProjectedLogColumns(batch, projection)
 	body := cols.body
 	cols.body = nil
 	// Stream labels win over record labels in SetFromRecord. Resolve them once

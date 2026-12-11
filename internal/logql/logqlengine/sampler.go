@@ -17,6 +17,9 @@ import (
 type SamplingNode struct {
 	Input PipelineNode
 	Expr  *logql.RangeAggregationExpr
+
+	inputLabels []logql.Label
+	groupLabels []logql.Label
 }
 
 var _ SampleNode = (*SamplingNode)(nil)
@@ -52,6 +55,8 @@ func (n *SamplingNode) evalSample(ctx context.Context, params EvalParams, projec
 	// down for metric queries too, so drop it here rather than relying on the pipeline node to do
 	// it (a bare selector has no [ProcessorNode] at all).
 	params.Limit = -1
+	params.SkipLogBody = n.canSkipBody()
+	params.LogLabels = n.inputLabels
 	eval := n.Input.EvalPipeline
 	if input, ok := n.Input.(WindowedPipelineNode); ok {
 		eval = input.EvalWindowedPipeline
@@ -65,8 +70,29 @@ func (n *SamplingNode) evalSample(ctx context.Context, params EvalParams, projec
 	if err != nil {
 		return nil, err
 	}
+	if projection == nil {
+		projection = n.groupLabels
+	}
 	output.projection = projection
 	return output, nil
+}
+
+func (n *SamplingNode) canSkipBody() bool {
+	switch n.Expr.Op {
+	case logql.RangeOpBytes, logql.RangeOpBytesRate:
+		return false
+	}
+	if input, ok := n.Input.(*ProcessorNode); ok {
+		if input.EnableOTELAdapter || (input.Prefilter != nil && input.Prefilter != NopProcessor) {
+			return false
+		}
+		for _, stage := range input.Pipeline {
+			if logql.PipelineStageEffects(stage)&logql.StageReadsBody != 0 {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 type sampleIterator struct {
