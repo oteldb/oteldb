@@ -19,12 +19,12 @@ References:
 | Span filters, scoped attributes and intrinsics, structural spanset operators | Already present | Search engine exists; some intrinsics remain unsupported. |
 | `rate()`, `count_over_time()` | Present | Native range and instant HTTP queries. |
 | `min_over_time`, `max_over_time`, `sum_over_time`, `avg_over_time` | Already present | Missing metrics evaluator. |
-| `quantile_over_time`, including multiple quantiles | Already present | Missing metrics evaluator and quantile result construction. |
-| `histogram_over_time` | Already present | Missing histogram aggregation and bucket output. |
-| Metrics `by(...)`, `topk`, `bottomk`, numeric result filters | Present | Count/rate grouping and shared result operators. |
+| `quantile_over_time`, including multiple quantiles | Present | Native range and instant queries over durations and integer attributes. |
+| `histogram_over_time` | Present | Native range and instant queries over durations and integer attributes. |
+| Metrics `by(...)`, `topk`, `bottomk`, numeric result filters | Present | Native grouping and shared result operators. |
 | `compare({selection}, topN, start, end)` | Already present, including nanosecond selection bounds | Missing baseline/selection aggregation and comparison labels. |
-| Metrics query arithmetic and simple constant operands | Present | Shared scarecrow operators over count/rate results. |
-| Trailing `with(name=static, ...)` hints | Added in this change | Explicitly rejected until implemented. |
+| Metrics query arithmetic and simple constant operands | Present | Shared Scarecrow operators over native metric results. |
+| Trailing `with(name=static, ...)` hints | Present | Native metrics accept boolean `sample` and evaluate all matching spans. Other hints are explicitly rejected. |
 | Compound constant operands and thresholds, e.g. `({} \| rate()) > 1 / 2` | Missing | Needs Tempo-compatible integer/float/duration folding. |
 | Unary negation of parenthesized constants or metrics operands | Missing in metrics arithmetic | Needs parser and AST lowering. |
 
@@ -53,15 +53,12 @@ mapped to HTTP 501. It does not silently ignore sampling or ordering options.
 
 ## Remaining work for Drilldown
 
-Native count/rate range and instant queries now use the shared numeric runtime.
-See [execution semantics and limits](./traceql-metrics.md). Other backends and
-first-stage aggregates are explicitly unsupported; this does not close #806.
+Native metrics range and instant queries use the shared numeric runtime.
+See [execution semantics and limits](./traceql-metrics.md).
 
 Prioritize the remaining work in this order:
 
-1. Add latency aggregations: min/max/sum/average, multiple quantiles, and
-   histograms. Match Tempo's duration units, bucket labels, and empty-bucket
-   behavior with reference tests.
+1. Add min/max/sum/average latency aggregations.
 2. Add exemplars for navigation back to traces, and `compare` selection/baseline
    results for the investigation workflow. Reuse the existing shared result
    operators for the additional aggregations.

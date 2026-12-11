@@ -74,4 +74,20 @@ func TestNativeDrilldownRootSpans(t *testing.T) {
 	for i, value := range []float64{0, 1, 0} {
 		require.Equal(t, tempoapi.NewOptFloat64(value), result.Series[0].Samples[i].Value)
 	}
+
+	result, err = client.QueryRange(ctx, tempoapi.QueryRangeParams{
+		Q:     selector + ` | histogram_over_time(duration) with(sample=true)`,
+		Start: tempoTime(start),
+		End:   tempoTime(start.Add(10 * time.Second)),
+		Step:  tempoapi.NewOptPrometheusDuration("5s"),
+	})
+	require.NoError(t, err)
+	require.Len(t, result.Series, 1)
+	require.Len(t, result.Series[0].Labels, 1)
+	require.Equal(t, "__bucket", result.Series[0].Labels[0].Key)
+	require.Equal(t, 0.001048576, result.Series[0].Labels[0].Value.DoubleValue.DoubleValue)
+	require.Len(t, result.Series[0].Samples, 3)
+	for i, value := range []float64{0, 1, 0} {
+		require.Equal(t, tempoapi.NewOptFloat64(value), result.Series[0].Samples[i].Value)
+	}
 }

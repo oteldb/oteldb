@@ -16,7 +16,7 @@ import (
 	"github.com/oteldb/oteldb/internal/xspan"
 )
 
-// EvalMetrics executes count/rate metrics and shared result operators.
+// EvalMetrics executes span aggregations and shared result operators.
 // Instant evaluation returns one sample per series over the selected interval.
 func (e *Engine) EvalMetrics(ctx context.Context, query string, params MetricsEvalParams) (_ []tempoapi.TimeSeries, rerr error) {
 	ctx, span := e.tracer.Start(ctx, "EvalMetrics", trace.WithAttributes(attribute.String("traceql.query", query)))
@@ -32,14 +32,20 @@ func (e *Engine) EvalMetrics(ctx context.Context, query string, params MetricsEv
 	if err != nil {
 		return nil, &MetricsParamsError{Msg: err.Error()}
 	}
-	if _, ok := expr.(*traceql.HintedExpr); ok {
-		return nil, &UnsupportedError{Msg: "metrics query hints are not supported yet"}
+	if hinted, ok := expr.(*traceql.HintedExpr); ok {
+		for _, hint := range hinted.Hints {
+			// Boolean sampling is advisory. Evaluate all matching spans.
+			if hint.Name != "sample" || hint.Value.Type != traceql.TypeBool {
+				return nil, &UnsupportedError{Msg: "only the boolean sample metrics hint is supported"}
+			}
+		}
+		expr = hinted.Expr
 	}
 	metric, ok := expr.(traceql.MetricsExpr)
 	if !ok {
 		return nil, &MetricsParamsError{Msg: "expected a TraceQL metrics query"}
 	}
-	if err := validateCountMetrics(metric); err != nil {
+	if err := validateMetrics(metric); err != nil {
 		return nil, err
 	}
 	querier, ok := e.querier.(MetricsQuerier)
@@ -104,19 +110,42 @@ func (e *Engine) EvalMetrics(ctx context.Context, query string, params MetricsEv
 	return result, nil
 }
 
-func validateCountMetrics(expr traceql.MetricsExpr) error {
+func validateMetrics(expr traceql.MetricsExpr) error {
 	switch expr := expr.(type) {
 	case *traceql.MetricsAggregation:
-		if expr.Op == traceql.MetricsOpCountOverTime || expr.Op == traceql.MetricsOpRate {
-			return nil
-		}
+		return validateMetricsAggregation(expr)
 	case *traceql.MetricsPipeline:
-		return validateCountMetrics(expr.Expr)
+		return validateMetrics(expr.Expr)
 	case *traceql.MetricsBinaryExpr:
-		if err := validateCountMetrics(expr.Left); err != nil {
+		if err := validateMetrics(expr.Left); err != nil {
 			return err
 		}
-		return validateCountMetrics(expr.Right)
+		return validateMetrics(expr.Right)
 	}
-	return &UnsupportedError{Msg: "only count_over_time and rate metrics aggregations are supported"}
+	return &UnsupportedError{Msg: "unsupported metrics expression"}
+}
+
+func validateMetricsAggregation(agg *traceql.MetricsAggregation) error {
+	maxGroups := len(metricsGroupKey{})
+	switch agg.Op {
+	case traceql.MetricsOpCountOverTime, traceql.MetricsOpRate:
+	case traceql.MetricsOpHistogramOverTime, traceql.MetricsOpQuantileOverTime:
+		// Tempo reserves one grouping slot for the bucket bound.
+		maxGroups--
+		if agg.Field == nil {
+			return &MetricsParamsError{Msg: "histograms and quantiles require an attribute"}
+		}
+		if unsupportedMetricsAttribute(*agg.Field) {
+			return &UnsupportedError{Msg: "event/link aggregation in metrics is not supported yet"}
+		}
+	default:
+		return &UnsupportedError{Msg: "unsupported metrics aggregation " + agg.Op.String()}
+	}
+	if len(agg.By) > maxGroups {
+		if maxGroups == len(metricsGroupKey{}) {
+			return &MetricsParamsError{Msg: "metrics support at most five grouping attributes"}
+		}
+		return &MetricsParamsError{Msg: "histograms and quantiles support at most four grouping attributes"}
+	}
+	return nil
 }
