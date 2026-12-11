@@ -4,42 +4,9 @@ import (
 	"github.com/oteldb/oteldb/internal/logql"
 )
 
-// stageKeepsEveryEntry reports whether a pipeline stage is guaranteed to keep every entry it
-// processes, i.e. its [Processor] never returns keep=false.
-//
-// It fails closed: only the stages explicitly listed as non-dropping return true, so a newly added
-// stage is assumed to be able to drop entries until it is classified here. Getting that backwards
-// would silently under-report a limited query (see [ProcessorNode.EvalPipeline]).
-//
-// The listing mirrors buildStage:
-//
-//   - the parsers (json, logfmt, regexp, pattern, unpack) record a parse failure as the __error__
-//     label and return the entry unchanged, so they never drop;
-//   - line_format, decolorize, label_format, drop and keep rewrite the line or the label set only,
-//     and a template error is likewise recorded as __error__;
-//   - line filters, label filters and the distinct filter exist to drop entries.
+// stageKeepsEveryEntry reports whether a stage always emits its input row.
 func stageKeepsEveryEntry(stage logql.PipelineStage) bool {
-	switch stage := stage.(type) {
-	case *logql.JSONExpressionParser,
-		*logql.LogfmtExpressionParser,
-		*logql.RegexpLabelParser,
-		*logql.PatternLabelParser,
-		*logql.UnpackLabelParser,
-		*logql.LineFormat,
-		*logql.DecolorizeExpr,
-		*logql.LabelFormatExpr,
-		*logql.DropLabelsExpr,
-		*logql.KeepLabelsExpr:
-		return true
-	case *logql.LineFilter:
-		return isEmptyContains(stage)
-	case *logql.LabelFilter,
-		*logql.DistinctFilter:
-		return false
-	default:
-		// Unknown (or newly added) stage: assume it drops.
-		return false
-	}
+	return logql.PipelineStageEffects(stage)&logql.StageFilters == 0 || isEmptyContains(stage)
 }
 
 func isEmptyContains(stage logql.PipelineStage) bool {

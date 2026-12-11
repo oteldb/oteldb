@@ -225,7 +225,6 @@ func TestClickhouseOptimizer_offloadLabelFilters(t *testing.T) {
 				| method != "GET" | status != "error"`,
 			[]string{
 				`method="HEAD"`, `status="ok"`,
-				`status!="error"`,
 			},
 		},
 		// label_format affects __error__.

@@ -102,7 +102,13 @@ func (n *logStreamNode) evalEntries(ctx context.Context, params logqlengine.Eval
 	ctx = n.q.b.queryContext(ctx)
 
 	lo, hi := fetchWindow(params.Start, params.End)
+	labelsNeeded := n.logLabelProjection(params.LogLabels)
+	var projection []string
+	if params.SkipLogBody || labelsNeeded != nil {
+		projection = labelsNeeded.readColumns(!params.SkipLogBody)
+	}
 	batches, _, err := n.fetchBatches(ctx, lo, hi, fetchOptions{
+		projection:           projection,
 		limit:                params.Limit,
 		reverse:              params.Direction == logqlengine.DirectionBackward,
 		bodyProjectionLabels: params.BodyProjectionLabels,
@@ -111,7 +117,7 @@ func (n *logStreamNode) evalEntries(ctx context.Context, params logqlengine.Eval
 		return nil, err
 	}
 
-	entries, err := n.materialize(ctx, batches)
+	entries, err := n.materialize(ctx, batches, params.SkipLogBody, labelsNeeded)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +227,7 @@ var logMaterializeThreshold = 2048
 // concurrently and merges them in order; otherwise it runs sequentially. Because the chunks are
 // contiguous and merged in order, the merged entries are in the same order as the sequential path,
 // so the later stable sort yields the same output regardless of worker scheduling.
-func (n *logStreamNode) materialize(ctx context.Context, batches []*fetch.Batch) (_ []logqlengine.Entry, rerr error) {
+func (n *logStreamNode) materialize(ctx context.Context, batches []*fetch.Batch, skipBody bool, labelsNeeded logLabelProjection) (_ []logqlengine.Entry, rerr error) {
 	ctx, span := n.q.b.tracer.Start(ctx, "storagebackend.logs.materialize")
 	defer func() { xspan.End(span, rerr) }()
 	offsets := make([]int, len(batches)+1)
@@ -236,7 +242,7 @@ func (n *logStreamNode) materialize(ctx context.Context, batches []*fetch.Batch)
 	selector := n.selectorMatchers()
 	workers := n.q.b.logParallelism
 	if workers <= 1 || total < logMaterializeThreshold {
-		return n.materializeRange(selector, batches, offsets, 0, total), nil
+		return n.materializeRange(selector, batches, offsets, 0, total, skipBody, labelsNeeded), nil
 	}
 	if workers > total {
 		workers = total
@@ -256,7 +262,7 @@ func (n *logStreamNode) materialize(ctx context.Context, batches []*fetch.Batch)
 			if err := grpCtx.Err(); err != nil {
 				return err
 			}
-			results[w] = n.materializeRange(selector, batches, offsets, lo, hi)
+			results[w] = n.materializeRange(selector, batches, offsets, lo, hi, skipBody, labelsNeeded)
 			return nil
 		})
 	}
@@ -276,7 +282,7 @@ func (n *logStreamNode) materialize(ctx context.Context, batches []*fetch.Batch)
 // single materialization primitive shared by the sequential and parallel paths, so both produce the
 // same entries in the same order for a given range. It reads only immutable batch state and builds a
 // fresh label set per record, so it is safe to call concurrently over disjoint ranges.
-func (n *logStreamNode) materializeRange(selector preparedSelector, batches []*fetch.Batch, offsets []int, lo, hi int) []logqlengine.Entry {
+func (n *logStreamNode) materializeRange(selector preparedSelector, batches []*fetch.Batch, offsets []int, lo, hi int, skipBody bool, labelsNeeded logLabelProjection) []logqlengine.Entry {
 	out := make([]logqlengine.Entry, 0, max(hi-lo, 0))
 	// Per-call scratch (safe: each concurrent range owns its own). A record dropped by the selector
 	// reuses the scratch label set and attribute map; a kept record hands them off into the entry and
@@ -290,7 +296,10 @@ func (n *logStreamNode) materializeRange(selector preparedSelector, batches []*f
 			continue
 		}
 		batch := batches[b]
-		cols := newLogColumns(batch)
+		cols := newProjectedLogColumns(batch, labelsNeeded)
+		if skipBody {
+			cols.body = nil
+		}
 		start := max(lo-bLo, 0)
 		end := min(hi-bLo, len(batch.Timestamps))
 		for i := start; i < end; i++ {
@@ -484,20 +493,25 @@ func sortEntries(entries []logqlengine.Entry, dir logqlengine.Direction) {
 
 // logColumns caches the byte/int columns of a log batch for row materialization.
 type logColumns struct {
-	body         [][]byte
-	severityText [][]byte
-	traceID      [][]byte
-	spanID       [][]byte
-	attrs        [][]byte
-	severity     []int64
-	resource     otelstorage.Attrs
-	scopeName    string
-	scopeVersion string
-	scopeAttrs   otelstorage.Attrs
+	body            [][]byte
+	severityText    [][]byte
+	traceID         [][]byte
+	spanID          [][]byte
+	attrs           [][]byte
+	severity        []int64
+	resource        otelstorage.Attrs
+	scopeName       string
+	scopeVersion    string
+	scopeAttrs      otelstorage.Attrs
+	labelProjection logLabelProjection
 }
 
 // newLogColumns extracts the named columns and stream identity of a log batch once.
 func newLogColumns(batch *fetch.Batch) logColumns {
+	return newProjectedLogColumns(batch, nil)
+}
+
+func newProjectedLogColumns(batch *fetch.Batch, labelsNeeded logLabelProjection) logColumns {
 	bytesCol := func(name string) [][]byte {
 		if c, ok := batch.Column(name); ok {
 			return c.Bytes
@@ -510,18 +524,23 @@ func newLogColumns(batch *fetch.Batch) logColumns {
 		}
 		return nil
 	}
-	return logColumns{
-		body:         bytesCol(siglog.ColBody),
-		severityText: bytesCol(siglog.ColSeverityText),
-		traceID:      bytesCol(siglog.ColTraceID),
-		spanID:       bytesCol(siglog.ColSpanID),
-		attrs:        bytesCol(siglog.ColAttrs),
-		severity:     intCol(siglog.ColSeverity),
-		resource:     otelAttrs(batch.Series.Resource.Attributes),
-		scopeName:    string(batch.Series.Scope.Name),
-		scopeVersion: string(batch.Series.Scope.Version),
-		scopeAttrs:   otelAttrs(batch.Series.Scope.Attributes),
+	cols := logColumns{
+		labelProjection: labelsNeeded,
+		body:            bytesCol(siglog.ColBody),
+		severityText:    bytesCol(siglog.ColSeverityText),
+		traceID:         bytesCol(siglog.ColTraceID),
+		spanID:          bytesCol(siglog.ColSpanID),
+		attrs:           bytesCol(siglog.ColAttrs),
+		severity:        intCol(siglog.ColSeverity),
+		resource:        labelsNeeded.streamAttrs(batch.Series.Resource.Attributes),
+		scopeName:       string(batch.Series.Scope.Name),
+		scopeVersion:    string(batch.Series.Scope.Version),
+		scopeAttrs:      labelsNeeded.streamAttrs(batch.Series.Scope.Attributes),
 	}
+	if labelsNeeded != nil && labelsNeeded.coveredByStream(cols.scopeAttrs, cols.resource) {
+		cols.attrs = nil
+	}
+	return cols
 }
 
 // recordInto materializes row i into a [logstorage.Record], decoding the record attributes into the
@@ -565,7 +584,7 @@ func (c logColumns) recordInto(batch *fetch.Batch, i int, attrBuf *signal.Attrib
 			buf, _, err = signal.DecodeAttributes(c.attrs[i])
 		}
 		if err == nil {
-			fillOtelAttrs(attrMap, buf)
+			c.labelProjection.fillAttrs(attrMap, buf)
 			r.Attrs = otelstorage.Attrs(attrMap)
 		}
 	}

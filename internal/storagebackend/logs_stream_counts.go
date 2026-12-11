@@ -20,20 +20,20 @@ import (
 	"github.com/oteldb/oteldb/internal/otelstorage"
 )
 
-// tryStreamCounts uses the row counts already returned by the per-stream volume RPC.
+// tryStreamVolumes groups the per-stream row or byte totals returned by the volume RPC.
 // The selector and grouping are evaluated once per stream, including synthetic service_name.
-func (n *bucketSamplingNode) tryStreamCounts(
+func (n *bucketSamplingNode) tryStreamVolumes(
 	ctx context.Context, start, end, step, window int64, numSteps int,
 ) (it logqlengine.StepIterator, used bool, err error) {
 	src, ok := n.src.q.b.src.(logByteVolumeSource)
-	if !ok || n.op != countSampling || len(n.src.conditions) != 0 {
+	if !ok || len(n.src.conditions) != 0 {
 		return nil, false, nil
 	}
 	lo := int64(math.MinInt64)
 	if start >= math.MinInt64+window {
 		lo = start - window
 	}
-	if !n.streamCountLabels(ctx, lo, end) {
+	if !n.streamVolumeLabels(ctx, lo, end) {
 		return nil, false, nil
 	}
 
@@ -74,7 +74,11 @@ func (n *bucketSamplingNode) tryStreamCounts(
 			}
 			if w.Rows > 0 {
 				i := int(delta / uint64(step))
-				steps[i].Samples = append(steps[i].Samples, logqlmetric.Sample{Data: float64(w.Rows), Set: labels})
+				value := float64(w.Rows)
+				if n.op == bytesSampling {
+					value = w.Sum
+				}
+				steps[i].Samples = append(steps[i].Samples, logqlmetric.Sample{Data: value, Set: labels})
 			}
 		}
 	}
@@ -88,8 +92,8 @@ func (n *bucketSamplingNode) tryStreamCounts(
 	return iterators.Slice(populated), true, nil
 }
 
-// streamCountLabels checks the normalized label names against the per-record key inventory.
-func (n *bucketSamplingNode) streamCountLabels(ctx context.Context, lo, hi int64) bool {
+// streamVolumeLabels checks the normalized label names against the per-record key inventory.
+func (n *bucketSamplingNode) streamVolumeLabels(ctx context.Context, lo, hi int64) bool {
 	wanted := make(map[logql.Label]struct{}, len(n.by)+len(n.src.selector))
 	for _, label := range n.by {
 		wanted[label] = struct{}{}

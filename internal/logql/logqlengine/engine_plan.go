@@ -23,6 +23,12 @@ type EvalParams struct {
 	// BodyProjectionLabels are the record labels needed by a pipeline that can consume body-only
 	// input when none of these labels are stored as per-record attributes.
 	BodyProjectionLabels []logql.Label
+
+	// SkipLogBody is set when the sampling expression and pipeline never consume the body.
+	SkipLogBody bool
+
+	// LogLabels contains the labels needed by the pipeline and its consumer, or nil for all.
+	LogLabels []logql.Label
 }
 
 // IsInstant whether query is instant.

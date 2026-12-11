@@ -2,8 +2,13 @@ package storagebackend
 
 import (
 	"context"
+	"encoding/binary"
 	"math"
+	"strings"
 	"time"
+
+	"github.com/go-faster/errors"
+	"github.com/oteldb/storage/readbudget"
 
 	"go.opentelemetry.io/collector/pdata/plog"
 
@@ -73,11 +78,11 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 		return iterators.Empty[logqlmetric.Step](), nil
 	}
 	numSteps := int((endNs-startNs)/stepNs) + 1
-	if !levelGrouping(n.by) {
-		if it, used, err := n.tryStreamCounts(ctx, startNs, endNs, stepNs, windowNs, numSteps); used {
+	levelsOnly := levelGrouping(n.by)
+	if !levelsOnly {
+		if it, used, err := n.tryStreamVolumes(ctx, startNs, endNs, stepNs, windowNs, numSteps); used {
 			return it, err
 		}
-		return n.streamingFallback(ctx, params, window)
 	}
 	if n.op == bytesSampling && len(n.by) == 0 {
 		if it, used, err := n.tryByteVolume(ctx, startNs, endNs, stepNs, windowNs, numSteps); used {
@@ -85,25 +90,38 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 		}
 	}
 
-	// Fetch the trailing window too, so a record before Start still feeds step 0. Project only the
-	// columns the bucketing reads — severity (the level group key) and, for bytes sampling, the body
-	// — so the storage skips decoding the attributes column entirely.
-	projection := []string{siglog.ColSeverity, siglog.ColSeverityText}
-	if n.op == bytesSampling {
-		projection = append(projection, siglog.ColBody)
+	// Severity-only groups have a fixed layout. Other groups can read stored labels from
+	// the column batch, using the stream identity for labels that are constant per stream.
+	var projection []string
+	var labelsNeeded logLabelProjection
+	if levelsOnly {
+		projection = []string{siglog.ColSeverity, siglog.ColSeverityText}
+		if n.op == bytesSampling {
+			projection = append(projection, siglog.ColBody)
+		}
+	} else {
+		labelsNeeded = n.src.logLabelProjection(n.by)
+		projection = labelsNeeded.readColumns(n.op == bytesSampling)
 	}
-	// No limit: a range aggregation must see every record in the window.
 	batches, fullyPushed, err := n.src.fetchBatches(ctx, startNs-windowNs, endNs, fetchOptions{projection: projection})
+	if errors.Is(err, readbudget.ErrExceeded) {
+		return n.streamingFallback(ctx, params, window)
+	}
 	if err != nil {
 		return nil, err
 	}
-	// The fast bucketing skips the in-engine selector re-check, so it is only sound when the fetch
-	// applied the whole selector. Otherwise fall back to the generic streaming path (which filters).
-	if !fullyPushed {
+	defer func() {
+		for _, batch := range batches {
+			batch.Release()
+		}
+	}()
+	// The severity-only projection lacks the original record labels for a residual selector.
+	if levelsOnly && !fullyPushed {
 		return n.streamingFallback(ctx, params, window)
 	}
 
-	groups := map[string]*logWindowGroup{}
+	groups := map[string]bucketedLogGroup{}
+	var key []byte
 	var denseBudget int64
 	for _, batch := range batches {
 		denseBudget += min(int64(len(batch.Timestamps)), math.MaxInt64-denseBudget)
@@ -111,6 +129,10 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 
 	for _, batch := range batches {
 		cols := newLogColumns(batch)
+		var labels logqlengine.LogColumnLabels
+		if !levelsOnly {
+			labels = n.src.projectedLogColumnInput(batch, labelsNeeded).NewLabels()
+		}
 		for i, ts := range batch.Timestamps {
 			if i&4095 == 0 {
 				if err := ctx.Err(); err != nil {
@@ -128,24 +150,49 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 			if kLo > kHi {
 				continue
 			}
-			gk := n.groupKey(cols, i)
-			group := groups[gk]
-			if group == nil {
-				group = newLogWindowGroup(numSteps, &denseBudget)
-				groups[gk] = group
+			var groupKey string
+			if levelsOnly {
+				groupKey = n.groupKey(cols, i)
+			} else {
+				if !labels.Match(i) {
+					continue
+				}
+				key = appendLogGroupKey(key[:0], n.by, labels, i)
+			}
+			var group bucketedLogGroup
+			if levelsOnly {
+				group = groups[groupKey]
+			} else {
+				group = groups[string(key)]
+			}
+			if group.window == nil {
+				set := n.groupLabels(groupKey)
+				if !levelsOnly {
+					groupKey = string(key)
+					set = make(map[string]string, len(n.by))
+					for _, name := range n.by {
+						if value, ok := labels.Lookup(i, name); ok {
+							set[string(name)] = strings.Clone(value)
+						}
+					}
+				}
+				group = bucketedLogGroup{
+					window: newLogWindowGroup(numSteps, &denseBudget),
+					labels: logqlabels.AggregatedLabelsFromMap(set),
+				}
+				groups[groupKey] = group
 			}
 			var bytes int64
 			if n.op == bytesSampling && i < len(cols.body) {
 				bytes = int64(len(cols.body[i]))
 			}
-			group.add(int(kLo), int(kHi), bytes)
+			group.window.add(int(kLo), int(kHi), bytes)
 		}
 	}
 
 	steps := make([]logqlmetric.Step, numSteps)
-	for key, group := range groups {
-		labels := n.groupLabels(key)
-		err := group.visit(func(first, end int, rows, bytes int64) error {
+	for _, group := range groups {
+		err := group.window.visit(func(first, end int, rows, bytes int64) error {
 			for k := first; k < end; k++ {
 				if k&255 == 0 || k == first {
 					if err := ctx.Err(); err != nil {
@@ -155,13 +202,13 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 				total := float64(rows)
 				if n.op == bytesSampling {
 					total = float64(bytes)
-					if group.direct != nil {
-						total = group.direct[k]
+					if group.window.direct != nil {
+						total = group.window.direct[k]
 					}
 				}
 				steps[k].Samples = append(steps[k].Samples, logqlmetric.Sample{
 					Data: total,
-					Set:  logqlabels.AggregatedLabelsFromMap(labels),
+					Set:  group.labels,
 				})
 			}
 			return nil
@@ -178,6 +225,24 @@ func (n *bucketSamplingNode) EvalBucketedSample(ctx context.Context, params logq
 		}
 	}
 	return iterators.Slice(populated), nil
+}
+
+type bucketedLogGroup struct {
+	window *logWindowGroup
+	labels logqlabels.AggregatedLabels
+}
+
+func appendLogGroupKey(dst []byte, by []logql.Label, labels logqlengine.LogColumnLabels, row int) []byte {
+	for _, name := range by {
+		value, ok := labels.Lookup(row, name)
+		if !ok {
+			dst = append(dst, 0)
+			continue
+		}
+		dst = binary.AppendUvarint(dst, uint64(len(value))+1)
+		dst = append(dst, value...)
+	}
+	return dst
 }
 
 // streamingFallback evaluates the range aggregation the generic way (stream entries, apply the
