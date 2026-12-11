@@ -83,7 +83,10 @@ func extractExprs(paths jsonexpr.SelectorTree, line string, set logqlabels.Label
 }
 
 func extractSome(labels map[logql.Label]struct{}, line string, set logqlabels.LabelSet) error {
-	d := decodeStr(line)
+	return extractSelected(decodeStr(line), labels, set.Set)
+}
+
+func extractSelected(d *jx.Decoder, labels map[logql.Label]struct{}, set func(logql.Label, pcommon.Value)) error {
 	return d.ObjBytes(func(d *jx.Decoder, key []byte) error {
 		if _, ok := labels[logql.Label(key)]; !ok {
 			return d.Skip()
@@ -92,13 +95,9 @@ func extractSome(labels map[logql.Label]struct{}, line string, set logqlabels.La
 		if err != nil {
 			return errors.Wrapf(err, "parse label %q", key)
 		}
-		if !ok {
-			return nil
+		if ok {
+			set(logql.Label(key), value)
 		}
-		// TODO(tdakkota): try string interning
-		// TODO(tdakkota): probably, we can just use label name string
-		// 	instead of allocating a new string every time
-		set.Set(logql.Label(key), value)
 		return nil
 	})
 }

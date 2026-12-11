@@ -27,8 +27,7 @@ func (n *logStreamNode) EvalWindowedPipeline(ctx context.Context, params logqlen
 	}
 	ctx = n.q.b.queryContext(ctx)
 	return &logWindowIterator{
-		remaining: params,
-		width:     initialLogWindow,
+		windows: logWindows{remaining: params, width: initialLogWindow},
 		fetch: func(window logqlengine.EvalParams) (*logEntries, error) {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -39,12 +38,10 @@ func (n *logStreamNode) EvalWindowedPipeline(ctx context.Context, params logqlen
 }
 
 type logWindowIterator struct {
-	remaining   logqlengine.EvalParams
-	width       time.Duration
-	growthDelay int
-	fetch       func(logqlengine.EvalParams) (*logEntries, error)
-	current     *logEntries
-	err         error
+	windows logWindows
+	fetch   func(logqlengine.EvalParams) (*logEntries, error)
+	current *logEntries
+	err     error
 }
 
 func (i *logWindowIterator) Next(e *logqlengine.Entry) bool {
@@ -64,15 +61,21 @@ func (i *logWindowIterator) ready() bool {
 			return true
 		}
 		i.current = nil
-		if i.remaining.End.Before(i.remaining.Start) {
+		if i.windows.remaining.End.Before(i.windows.remaining.Start) {
 			return false
 		}
-		i.current, i.err = i.nextWindow()
+		i.current, i.err = nextLogWindow(&i.windows, i.fetch)
 	}
 	return false
 }
 
-func (i *logWindowIterator) nextWindow() (*logEntries, error) {
+type logWindows struct {
+	remaining   logqlengine.EvalParams
+	width       time.Duration
+	growthDelay int
+}
+
+func nextLogWindow[T any](i *logWindows, fetch func(logqlengine.EvalParams) (T, error)) (T, error) {
 	for {
 		window := i.remaining
 		// Bounds are inclusive. Keep all entries with a given timestamp in one window.
@@ -86,11 +89,11 @@ func (i *logWindowIterator) nextWindow() (*logEntries, error) {
 			window.End = hi
 		}
 
-		iter, err := i.fetch(window)
+		iter, err := fetch(window)
 		if err != nil {
 			width := window.End.Sub(window.Start) + time.Nanosecond
 			if !errors.Is(err, readbudget.ErrExceeded) || width == time.Nanosecond {
-				return nil, err
+				return iter, err
 			}
 			// Retry from the same boundary. A failed fetch has not exposed any entries.
 			i.width = width / 2

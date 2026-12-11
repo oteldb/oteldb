@@ -203,6 +203,9 @@ func (n *logStreamNode) fetchBatches(ctx context.Context, lo, hi int64, opts fet
 	batches, err := fetch.Drain(drainCtx, it)
 	xspan.End(drainSpan, err)
 	if err != nil {
+		for _, batch := range batches {
+			batch.Release()
+		}
 		return nil, false, errors.Wrap(err, "drain logs")
 	}
 	return batches, selectorPushed, nil
