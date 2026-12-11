@@ -33,15 +33,8 @@ func (n *RangeAggregation) Traverse(cb NodeVisitor) error {
 
 // EvalMetric implements [EvalMetric].
 func (n *RangeAggregation) EvalMetric(ctx context.Context, params MetricParams) (_ StepIterator, rerr error) {
-	var (
-		qrange = n.Expr.Range
-		start  = params.Start
-		end    = params.End
-	)
-	if o := qrange.Offset; o != nil {
-		start = start.Add(-o.Duration)
-		end = end.Add(-o.Duration)
-	}
+	qrange := n.Expr.Range
+	start, end := rangeEvaluationBounds(params, qrange)
 
 	// If the input can bucket samples per step itself (offloaded to storage,
 	// see chstorage.SamplingNode), skip streaming raw samples here and let it
@@ -92,6 +85,8 @@ func (n *RangeAggregation) EvalMetric(ctx context.Context, params MetricParams) 
 type VectorAggregation struct {
 	Input MetricNode
 	Expr  *logql.VectorAggregationExpr
+
+	groupedCount bool
 }
 
 // Traverse implements [Node].
@@ -104,6 +99,11 @@ func (n *VectorAggregation) Traverse(cb NodeVisitor) error {
 
 // EvalMetric implements [EvalMetric].
 func (n *VectorAggregation) EvalMetric(ctx context.Context, params MetricParams) (_ StepIterator, rerr error) {
+	if n.groupedCount {
+		if iter, ok, err := n.evalGroupedCount(ctx, params); ok {
+			return iter, err
+		}
+	}
 	iter, err := n.Input.EvalMetric(ctx, params)
 	if err != nil {
 		return nil, err

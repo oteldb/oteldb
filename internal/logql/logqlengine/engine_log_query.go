@@ -3,6 +3,7 @@ package logqlengine
 import (
 	"cmp"
 	"context"
+	"runtime"
 	"slices"
 	"time"
 
@@ -143,7 +144,10 @@ type ProcessorNode struct {
 	EnableOTELAdapter bool
 }
 
-var _ PipelineNode = (*ProcessorNode)(nil)
+var (
+	_ PipelineNode         = (*ProcessorNode)(nil)
+	_ WindowedPipelineNode = (*ProcessorNode)(nil)
+)
 
 func (e *Engine) buildPipelineNode(ctx context.Context, sel logql.Selector, stages []logql.PipelineStage) (PipelineNode, error) {
 	cond, err := extractQueryConditions(e.querierCaps, sel)
@@ -182,27 +186,46 @@ func (n *ProcessorNode) Traverse(cb NodeVisitor) error {
 }
 
 // EvalPipeline implements [PipelineNode].
-func (n *ProcessorNode) EvalPipeline(ctx context.Context, params EvalParams) (_ EntryIterator, rerr error) {
+func (n *ProcessorNode) EvalPipeline(ctx context.Context, params EvalParams) (EntryIterator, error) {
+	return n.evalPipeline(ctx, params, false)
+}
+
+// EvalWindowedPipeline keeps one compiled pipeline alive across the input's windows.
+func (n *ProcessorNode) EvalWindowedPipeline(ctx context.Context, params EvalParams) (EntryIterator, error) {
+	return n.evalPipeline(ctx, params, true)
+}
+
+func (n *ProcessorNode) evalPipeline(ctx context.Context, params EvalParams, windowed bool) (EntryIterator, error) {
 	pipeline, err := BuildPipeline(n.Pipeline...)
 	if err != nil {
 		return nil, errors.Wrap(err, "build pipeline")
 	}
 
-	// Limit the storage query only when nothing below can drop an entry: then the storage top-N and
-	// the final top-N agree. A stage that may drop (a filter) or a non-nop prefilter breaks the
-	// agreement — fetching only N would under-report — so the storage query stays unlimited and
-	// [entryIterator] applies the limit after the pipeline. The [entryIterator] limit stays in place
-	// either way; it is the backstop.
+	// A stage that drops entries can discard any of the storage top-N. Read unlimited inputs,
+	// one window at a time when supported, and count only entries that survive the pipeline.
 	qparams := params
 	if !n.keepsEveryEntry() {
 		qparams.Limit = -1
+		windowed = windowed || params.Limit > 0
 	}
-	iter, err := n.Input.EvalPipeline(ctx, qparams)
+	eval := n.Input.EvalPipeline
+	if input, ok := n.Input.(WindowedPipelineNode); ok && windowed {
+		eval = input.EvalWindowedPipeline
+	}
+	iter, err := eval(ctx, qparams)
 	if err != nil {
 		return nil, err
 	}
-	defer closeOnError(iter, &rerr)
 
+	if input, ok := iter.(PipelineBatchIterator); ok && params.Limit <= 0 {
+		workers := min(runtime.GOMAXPROCS(0), maxPipelineWorkers)
+		if labels := n.parallelPipelineLabels(); workers > 1 && labels > 0 {
+			return &parallelPipelineIterator{
+				ctx: ctx, input: input, pipeline: pipeline, labels: labels,
+				slots: pipelineSlots, workers: workers,
+			}, nil
+		}
+	}
 	return &entryIterator{
 		iter:        iter,
 		prefilter:   n.Prefilter,
@@ -227,7 +250,7 @@ type entryIterator struct {
 
 func (i *entryIterator) Next(e *Entry) bool {
 	for {
-		if !i.iter.Next(e) || (i.limit > 0 && i.entries >= i.limit) {
+		if (i.limit > 0 && i.entries >= i.limit) || !i.iter.Next(e) {
 			return false
 		}
 

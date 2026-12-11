@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/oteldb/oteldb/internal/iterators"
+	"github.com/oteldb/oteldb/internal/logql"
 	"github.com/oteldb/oteldb/internal/logql/logqlengine/logqlabels"
 	"github.com/oteldb/oteldb/internal/logql/logqlengine/logqlmetric"
 	"github.com/oteldb/oteldb/internal/lokiapi"
@@ -18,6 +19,10 @@ type EvalParams struct {
 	Step      time.Duration
 	Direction Direction // forward, backward
 	Limit     int       // -1 if query should be unlimited.
+
+	// BodyProjectionLabels are the record labels needed by a pipeline that can consume body-only
+	// input when none of these labels are stored as per-record attributes.
+	BodyProjectionLabels []logql.Label
 }
 
 // IsInstant whether query is instant.
@@ -80,6 +85,12 @@ func VisitNode[N Node](root Node, cb func(N) error) error {
 type PipelineNode interface {
 	Node
 	EvalPipeline(ctx context.Context, params EvalParams) (EntryIterator, error)
+}
+
+// WindowedPipelineNode can read ordered entries in bounded windows.
+type WindowedPipelineNode interface {
+	PipelineNode
+	EvalWindowedPipeline(ctx context.Context, params EvalParams) (EntryIterator, error)
 }
 
 // SampleNode represents a log sampling node.

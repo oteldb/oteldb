@@ -17,6 +17,7 @@ import (
 
 	"github.com/oteldb/storage"
 	"github.com/oteldb/storage/query/fetch"
+	"github.com/oteldb/storage/readbudget"
 	"github.com/oteldb/storage/signal"
 	siglog "github.com/oteldb/storage/signal/log"
 
@@ -87,15 +88,24 @@ func (n *logStreamNode) Traverse(cb logqlengine.NodeVisitor) error { return cb(n
 // when the selector is fully pushed, so no post-fetch filter can reduce the result below the limit.
 // The fetch answers with a superset (it keeps every row tying at the boundary timestamp), so the
 // sort+truncate below still decides the exact result.
-func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.EvalParams) (_ logqlengine.EntryIterator, rerr error) {
+func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.EvalParams) (logqlengine.EntryIterator, error) {
+	entries, err := n.evalEntries(ctx, params)
+	if err != nil {
+		return nil, err
+	}
+	return entries, nil
+}
+
+func (n *logStreamNode) evalEntries(ctx context.Context, params logqlengine.EvalParams) (_ *logEntries, rerr error) {
 	ctx, span := n.q.b.tracer.Start(ctx, "storagebackend.logs.eval")
 	defer func() { xspan.End(span, rerr) }()
 	ctx = n.q.b.queryContext(ctx)
 
 	lo, hi := fetchWindow(params.Start, params.End)
 	batches, _, err := n.fetchBatches(ctx, lo, hi, fetchOptions{
-		limit:   params.Limit,
-		reverse: params.Direction == logqlengine.DirectionBackward,
+		limit:                params.Limit,
+		reverse:              params.Direction == logqlengine.DirectionBackward,
+		bodyProjectionLabels: params.BodyProjectionLabels,
 	})
 	if err != nil {
 		return nil, err
@@ -114,7 +124,7 @@ func (n *logStreamNode) EvalPipeline(ctx context.Context, params logqlengine.Eva
 		entries = entries[:params.Limit]
 	}
 	span.SetAttributes(attribute.Int("storage.entries", len(entries)))
-	return iterators.Slice(entries), nil
+	return &logEntries{remaining: entries, budget: readbudget.From(ctx)}, nil
 }
 
 // fetchOptions are the per-call knobs of [logStreamNode.fetchBatches].
@@ -123,6 +133,8 @@ type fetchOptions struct {
 	// needs only severity/body, not the attributes column whose decode dominates a full
 	// materialization); empty ⇒ the fetcher's default full set.
 	projection []string
+	// For parsed counts, the owner can omit record columns after checking this label set.
+	bodyProjectionLabels []logql.Label
 	// limit, when > 0, requests the ordered top-N pushdown: the fetch trims the survivors to the
 	// newest (reverse) or oldest limit records across every matched stream, keeping boundary ties so
 	// the result stays a correct superset. Taken only when the selector is fully pushed — otherwise
@@ -147,6 +159,16 @@ func (n *logStreamNode) fetchBatches(ctx context.Context, lo, hi int64, opts fet
 		End:        hi,
 		Matchers:   matchers,
 		Projection: opts.projection,
+	}
+	if len(opts.bodyProjectionLabels) != 0 && selectorPushed && len(selConds) == 0 {
+		neededLabels := make([]string, 0, len(opts.bodyProjectionLabels)+len(n.selector))
+		for _, label := range opts.bodyProjectionLabels {
+			neededLabels = append(neededLabels, string(label))
+		}
+		for _, matcher := range n.selector {
+			neededLabels = append(neededLabels, string(matcher.Label))
+		}
+		req.LogBodyProjectionLabels = neededLabels
 	}
 	// The fetch applies Matchers and Conditions before selecting the top-N, so the limit is exact
 	// over the rows that survive filtering. It is sound only when nothing after the fetch can drop a

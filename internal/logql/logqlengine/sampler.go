@@ -43,16 +43,30 @@ func (n *SamplingNode) Traverse(cb NodeVisitor) error {
 
 // EvalSample implements [SampleNode].
 func (n *SamplingNode) EvalSample(ctx context.Context, params EvalParams) (SampleIterator, error) {
+	return n.evalSample(ctx, params, nil)
+}
+
+func (n *SamplingNode) evalSample(ctx context.Context, params EvalParams, projection []logql.Label) (_ SampleIterator, rerr error) {
 	// A metric query's entry limit bounds the returned series, not the lines a range aggregation
 	// samples: truncating the input would silently under-count. The API passes its default limit
 	// down for metric queries too, so drop it here rather than relying on the pipeline node to do
 	// it (a bare selector has no [ProcessorNode] at all).
 	params.Limit = -1
-	iter, err := n.Input.EvalPipeline(ctx, params)
+	eval := n.Input.EvalPipeline
+	if input, ok := n.Input.(WindowedPipelineNode); ok {
+		eval = input.EvalWindowedPipeline
+	}
+	iter, err := eval(ctx, params)
 	if err != nil {
 		return nil, err
 	}
-	return newSampleIterator(iter, n.Expr)
+	defer closeOnError(iter, &rerr)
+	output, err := newSampleIterator(iter, n.Expr)
+	if err != nil {
+		return nil, err
+	}
+	output.projection = projection
+	return output, nil
 }
 
 type sampleIterator struct {
@@ -62,6 +76,8 @@ type sampleIterator struct {
 	// grouping parameters.
 	by      map[string]struct{}
 	without map[string]struct{}
+	// A non-nil projection selects labels for the final count grouping.
+	projection []logql.Label
 }
 
 func newSampleIterator(iter EntryIterator, expr *logql.RangeAggregationExpr) (*sampleIterator, error) {
@@ -125,7 +141,11 @@ func (i *sampleIterator) Next(s *logqlmetric.SampledEntry) bool {
 
 		s.Timestamp = e.Timestamp
 		s.Sample = v
-		s.Set = logqlabels.AggregatedLabelsFromSet(e.Set, i.by, i.without)
+		if i.projection != nil {
+			s.Set = logqlabels.ProjectAggregatedLabels(e.Set, i.projection)
+		} else {
+			s.Set = logqlabels.AggregatedLabelsFromSet(e.Set, i.by, i.without)
+		}
 		return true
 	}
 }

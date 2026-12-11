@@ -30,6 +30,7 @@ func (e *Engine) buildMetricQuery(ctx context.Context, expr logql.MetricExpr) (Q
 	if err != nil {
 		return nil, err
 	}
+	planGroupedCount(root)
 
 	return &MetricQuery{
 		Root: root,

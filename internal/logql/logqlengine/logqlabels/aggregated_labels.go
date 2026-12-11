@@ -49,6 +49,23 @@ func AggregatedLabelsFromSet(set LabelSet, by, without map[string]struct{}) Aggr
 	}
 }
 
+// ProjectAggregatedLabels snapshots the named labels. Names must be sorted and distinct.
+func ProjectAggregatedLabels(set LabelSet, names []logql.Label) AggregatedLabels {
+	if len(names) == 0 {
+		return EmptyAggregatedLabels()
+	}
+	entries := make([]labelEntry, 0, len(names))
+	for _, name := range names {
+		if value, ok := set.GetString(name); ok {
+			entries = append(entries, labelEntry{name: string(name), value: value})
+		}
+	}
+	if len(entries) == 0 {
+		return EmptyAggregatedLabels()
+	}
+	return &aggregatedLabels{entries: entries}
+}
+
 // AggregatedLabelsFromMap creates new [AggregatedLabels] from label map.
 func AggregatedLabelsFromMap(m map[string]string) AggregatedLabels {
 	labels := make([]labelEntry, 0, len(m))
