@@ -17,6 +17,8 @@ References:
 | Feature | Lexer/parser/AST | Execution |
 | --- | --- | --- |
 | Span filters, scoped attributes and intrinsics, structural spanset operators | Already present | Search engine exists; some intrinsics remain unsupported. |
+| Descendant `>>` and union descendant `&>>` | Present | Match across intermediate spans in the full trace. |
+| Search `select(...)` | Present | Projects supported attributes and query-time nested-set coordinates. |
 | `rate()`, `count_over_time()` | Present | Native range and instant HTTP queries. |
 | `min_over_time`, `max_over_time`, `sum_over_time`, `avg_over_time` | Already present | Missing metrics evaluator. |
 | `quantile_over_time`, including multiple quantiles | Present | Native range and instant queries over durations and integer attributes. |
