@@ -305,7 +305,7 @@ func (s *spanMetricsSource) chargeSpan(ctx context.Context) error {
 }
 
 func metricsTraceSet(trace Trace) Spanset {
-	set := Spanset{TraceID: trace.TraceID, Spans: trace.Spans}
+	set := Spanset{TraceID: trace.TraceID, Spans: trace.Spans, tree: &spanTree{spans: trace.Spans}}
 	if len(trace.Spans) == 0 {
 		return set
 	}

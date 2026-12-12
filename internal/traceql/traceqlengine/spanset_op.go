@@ -10,6 +10,9 @@ import (
 
 func mergeSpansetsBy[L, R Processor, Op SpansetOp](sets []Spanset, left L, op Op, right R) (output []Spanset, _ error) {
 	for _, set := range sets {
+		if set.tree == nil {
+			set.tree = &spanTree{spans: set.Spans}
+		}
 		leftSet, err := left.Process([]Spanset{set})
 		if err != nil {
 			return nil, errors.Wrap(err, "evaluate left")
@@ -20,7 +23,7 @@ func mergeSpansetsBy[L, R Processor, Op SpansetOp](sets []Spanset, left L, op Op
 			return nil, errors.Wrap(err, "evaluate right")
 		}
 
-		spans, err := op(leftSet, rightSet)
+		spans, err := op(set, leftSet, rightSet)
 		if err != nil {
 			return nil, errors.Wrap(err, "evaluate spanset op")
 		}
@@ -35,19 +38,19 @@ func mergeSpansetsBy[L, R Processor, Op SpansetOp](sets []Spanset, left L, op Op
 }
 
 // SpansetOp merges two spansets.
-type SpansetOp func(a, b []Spanset) ([]tracestorage.Span, error)
+type SpansetOp func(input Spanset, a, b []Spanset) ([]tracestorage.Span, error)
 
 func buildSpansetOp(op traceql.SpansetOp) (SpansetOp, error) {
 	switch op {
 	case traceql.SpansetOpAnd:
-		return func(a, b []Spanset) ([]tracestorage.Span, error) {
+		return func(_ Spanset, a, b []Spanset) ([]tracestorage.Span, error) {
 			if len(a) == 0 || len(b) == 0 {
 				return nil, nil
 			}
 			return mergeSpans(a, b), nil
 		}, nil
 	case traceql.SpansetOpChild:
-		return func(a, b []Spanset) (result []tracestorage.Span, _ error) {
+		return func(_ Spanset, a, b []Spanset) (result []tracestorage.Span, _ error) {
 			// A structural join against an empty side yields nothing.
 			if len(a) == 0 || len(b) == 0 {
 				return nil, nil
@@ -58,14 +61,14 @@ func buildSpansetOp(op traceql.SpansetOp) (SpansetOp, error) {
 			return childSpans(a[0], b[0]), nil
 		}, nil
 	case traceql.SpansetOpUnion:
-		return func(a, b []Spanset) ([]tracestorage.Span, error) {
+		return func(_ Spanset, a, b []Spanset) ([]tracestorage.Span, error) {
 			if len(a) == 0 && len(b) == 0 {
 				return nil, nil
 			}
 			return mergeSpans(a, b), nil
 		}, nil
 	case traceql.SpansetOpSibling:
-		return func(a, b []Spanset) (result []tracestorage.Span, _ error) {
+		return func(_ Spanset, a, b []Spanset) (result []tracestorage.Span, _ error) {
 			// A structural join against an empty side yields nothing.
 			if len(a) == 0 || len(b) == 0 {
 				return nil, nil
@@ -75,8 +78,9 @@ func buildSpansetOp(op traceql.SpansetOp) (SpansetOp, error) {
 			}
 			return siblingSpans(a[0], b[0]), nil
 		}, nil
-	case traceql.SpansetOpDescendant:
-		return func(a, b []Spanset) (result []tracestorage.Span, _ error) {
+	case traceql.SpansetOpDescendant, traceql.SpansetOpUnionDescendant:
+		union := op == traceql.SpansetOpUnionDescendant
+		return func(input Spanset, a, b []Spanset) (result []tracestorage.Span, _ error) {
 			// A structural join against an empty side yields nothing.
 			if len(a) == 0 || len(b) == 0 {
 				return nil, nil
@@ -84,7 +88,7 @@ func buildSpansetOp(op traceql.SpansetOp) (SpansetOp, error) {
 			if len(a) != 1 || len(b) != 1 {
 				return nil, errors.New("can't find descendant spans of multiple spansets at once, try to use coalesce()")
 			}
-			return descendantSpans(a[0], b[0]), nil
+			return input.tree.descendantSpans(a[0].Spans, b[0].Spans, union), nil
 		}, nil
 	case traceql.SpansetOpParent,
 		traceql.SpansetOpAncestor,
@@ -95,7 +99,6 @@ func buildSpansetOp(op traceql.SpansetOp) (SpansetOp, error) {
 		traceql.SpansetOpNotSibling,
 		traceql.SpansetOpUnionChild,
 		traceql.SpansetOpUnionParent,
-		traceql.SpansetOpUnionDescendant,
 		traceql.SpansetOpUnionAncestor,
 		traceql.SpansetOpUnionSibling:
 		// Parsed, but not evaluated yet.
@@ -150,47 +153,6 @@ func mergeSpans(left, right []Spanset) []tracestorage.Span {
 	}
 
 	return m.result
-}
-
-// descendantSpans returns the spans of right that are transitive descendants of
-// any span in left — the `>>` operator, the transitive closure of childSpans. It
-// walks each right span's parent chain (resolved from the parent links of the
-// spans available in left+right) until it reaches a left span or the root.
-func descendantSpans(left, right Spanset) []tracestorage.Span {
-	leftIDs := map[otelstorage.SpanID]struct{}{}
-	for _, span := range left.Spans {
-		leftIDs[span.SpanID] = struct{}{}
-	}
-	// Parent links of every span we can see, to walk ancestor chains across
-	// intermediate spans that may sit between a left ancestor and a right span.
-	parentOf := make(map[otelstorage.SpanID]otelstorage.SpanID, len(left.Spans)+len(right.Spans))
-	for _, span := range left.Spans {
-		parentOf[span.SpanID] = span.ParentSpanID
-	}
-	for _, span := range right.Spans {
-		parentOf[span.SpanID] = span.ParentSpanID
-	}
-
-	m := spanMerger{}
-	for _, span := range right.Spans {
-		seen := map[otelstorage.SpanID]struct{}{}
-		for cur := span.ParentSpanID; !cur.IsEmpty(); {
-			if _, ok := seen[cur]; ok {
-				break // guard against malformed cyclic parent links
-			}
-			seen[cur] = struct{}{}
-			if _, ok := leftIDs[cur]; ok {
-				m.Add(span)
-				break
-			}
-			next, ok := parentOf[cur]
-			if !ok {
-				break
-			}
-			cur = next
-		}
-	}
-	return m.Result()
 }
 
 func childSpans(left, right Spanset) []tracestorage.Span {

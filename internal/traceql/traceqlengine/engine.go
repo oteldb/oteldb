@@ -124,6 +124,10 @@ func (e *Engine) evalExpr(ctx context.Context, expr traceql.Expr, params EvalPar
 	// Only propagate attributes actually referenced by the query, matching
 	// Tempo's search API behavior. See [referencedAttributes].
 	allowedAttrs := referencedAttributes(expr)
+	selected, err := selectedSearchFields(expr, nil)
+	if err != nil {
+		return nil, err
+	}
 
 	iter, err := e.querier.SelectSpansets(
 		ctx,
@@ -200,6 +204,7 @@ func (e *Engine) evalExpr(ctx context.Context, expr traceql.Expr, params EvalPar
 				RootServiceName: rootServiceName,
 				Start:           start,
 				TraceDuration:   end.Sub(start),
+				tree:            &spanTree{spans: elem.Spans},
 			},
 		}
 
@@ -215,8 +220,9 @@ func (e *Engine) evalExpr(ctx context.Context, expr traceql.Expr, params EvalPar
 			}
 
 			var spans tempoapi.TempoSpanSet
+			ectx := s.evaluateCtx()
 			for _, span := range s.Spans {
-				spans.Spans = append(spans.Spans, span.AsTempoSpanFiltered(allowedAttrs))
+				spans.Spans = append(spans.Spans, projectSearchSpan(span, ectx, allowedAttrs, selected))
 			}
 
 			// Add attributes from root, referenced by the query only. A trace without a root span

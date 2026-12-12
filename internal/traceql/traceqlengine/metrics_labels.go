@@ -55,22 +55,9 @@ func metricsLabels(ls labels.Labels) (tempoapi.Attributes, error) {
 			if v.Type == traceql.TypeNil {
 				return
 			}
-			switch v.Type {
-			case traceql.TypeString:
-				value.SetStringValue(tempoapi.StringValue{StringValue: v.Str})
-			case traceql.TypeBool:
-				value.SetBoolValue(tempoapi.BoolValue{BoolValue: v.AsBool()})
-			case traceql.TypeInt:
-				value.SetIntValue(tempoapi.IntValue{IntValue: v.AsInt()})
-			case traceql.TypeNumber:
-				value.SetDoubleValue(tempoapi.DoubleValue{DoubleValue: v.AsNumber()})
-			case traceql.TypeDuration:
-				value.SetStringValue(tempoapi.StringValue{StringValue: v.AsDuration().String()})
-			case traceql.TypeSpanStatus:
-				value.SetStringValue(tempoapi.StringValue{StringValue: strings.ToLower(v.AsSpanStatus().String())})
-			case traceql.TypeSpanKind:
-				value.SetStringValue(tempoapi.StringValue{StringValue: strings.ToLower(v.AsSpanKind().String())})
-			default:
+			var ok bool
+			value, ok = tempoScalarValue(v)
+			if !ok {
 				resultErr = errors.New("unsupported typed metrics label")
 				return
 			}
@@ -78,4 +65,27 @@ func metricsLabels(ls labels.Labels) (tempoapi.Attributes, error) {
 		out = append(out, tempoapi.KeyValue{Key: label.Name, Value: value})
 	})
 	return out, resultErr
+}
+
+func tempoScalarValue(v traceql.Static) (tempoapi.AnyValue, bool) {
+	var value tempoapi.AnyValue
+	switch v.Type {
+	case traceql.TypeString:
+		value.SetStringValue(tempoapi.StringValue{StringValue: v.Str})
+	case traceql.TypeBool:
+		value.SetBoolValue(tempoapi.BoolValue{BoolValue: v.AsBool()})
+	case traceql.TypeInt:
+		value.SetIntValue(tempoapi.IntValue{IntValue: v.AsInt()})
+	case traceql.TypeNumber:
+		value.SetDoubleValue(tempoapi.DoubleValue{DoubleValue: v.AsNumber()})
+	case traceql.TypeDuration:
+		value.SetStringValue(tempoapi.StringValue{StringValue: v.AsDuration().String()})
+	case traceql.TypeSpanStatus:
+		value.SetStringValue(tempoapi.StringValue{StringValue: strings.ToLower(v.AsSpanStatus().String())})
+	case traceql.TypeSpanKind:
+		value.SetStringValue(tempoapi.StringValue{StringValue: strings.ToLower(v.AsSpanKind().String())})
+	default:
+		return tempoapi.AnyValue{}, false
+	}
+	return value, true
 }

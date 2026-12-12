@@ -2,6 +2,7 @@ package traceql
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -10,6 +11,35 @@ import (
 type extractedMatchers struct {
 	Op       SpansetOp
 	Matchers []SpanMatcher
+}
+
+func TestUnionDescendantCandidateExtraction(t *testing.T) {
+	t.Parallel()
+	const roots = `{nestedSetParent<0 && true}`
+	for _, tt := range []struct {
+		query string
+		want  SpansetOp
+	}{
+		{`(` + roots + ` &>> {kind=server}) || ` + roots, SpansetOpAnd},
+		{roots + ` || (` + roots + ` &>> {kind=server})`, SpansetOpAnd},
+		{`(` + roots + ` &>> {kind=server}) || {status=error}`, SpansetOpUnion},
+		{`(` + roots + ` &>> {kind=server}) || ` + roots + ` | select(status, resource.service.name, name, nestedSetParent, nestedSetLeft, nestedSetRight)`, SpansetOpAnd},
+	} {
+		t.Run(tt.query, func(t *testing.T) {
+			e, err := Parse(tt.query)
+			require.NoError(t, err)
+			op, matchers := ExtractMatchers(e)
+			require.Equal(t, tt.want, op)
+			if op == SpansetOpAnd {
+				matchers = slices.DeleteFunc(matchers, func(m SpanMatcher) bool { return m.Op == 0 })
+				require.Equal(t, []SpanMatcher{{
+					Attribute: Attribute{Prop: ParentID},
+					Op:        OpEq,
+					Static:    Static{Type: TypeNil},
+				}}, matchers)
+			}
+		})
+	}
 }
 
 func TestPredicateExtraction(t *testing.T) {

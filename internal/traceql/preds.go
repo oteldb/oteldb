@@ -1,5 +1,7 @@
 package traceql
 
+import "reflect"
+
 // ExtractMatchers returns [SpanMatcher] list extracted from [Expr].
 func ExtractMatchers(expr Expr) (SpansetOp, []SpanMatcher) {
 	var e predExtractor
@@ -52,6 +54,18 @@ func (p *predExtractor) walk(expr Expr) {
 func (p *predExtractor) walkStage(stage PipelineStage) {
 	switch stage := stage.(type) {
 	case *BinarySpansetExpr:
+		if stage.Op == SpansetOpUnion {
+			// (A &>> B) || A requires an A span in each candidate trace.
+			// Keep the full expression for spanset evaluation and projection.
+			if filter := unionDescendantCandidate(stage.Left, stage.Right); filter != nil {
+				p.walkStage(filter)
+				return
+			}
+			if filter := unionDescendantCandidate(stage.Right, stage.Left); filter != nil {
+				p.walkStage(filter)
+				return
+			}
+		}
 		p.Op = SpansetOpUnion
 		p.walkStage(stage.Left)
 		p.walkStage(stage.Right)
@@ -68,6 +82,18 @@ func (p *predExtractor) walkStage(stage PipelineStage) {
 			p.walkField(expr, false)
 		}
 	}
+}
+
+func unionDescendantCandidate(relationship, fallback SpansetExpr) *SpansetFilter {
+	relation, ok := relationship.(*BinarySpansetExpr)
+	if !ok || relation.Op != SpansetOpUnionDescendant {
+		return nil
+	}
+	filter, ok := fallback.(*SpansetFilter)
+	if !ok || !reflect.DeepEqual(relation.Left, filter) {
+		return nil
+	}
+	return filter
 }
 
 func (p *predExtractor) walkField(expr FieldExpr, negate bool) {
