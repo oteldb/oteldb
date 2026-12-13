@@ -220,8 +220,24 @@ func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	}
 	if cfg.MetricSeriesCacheBytes != nil {
 		opts.MetricSeriesCacheBytes = int64(*cfg.MetricSeriesCacheBytes)
+	} else if cfg.Backend == "file" || cfg.Backend == "s3" {
+		opts.MetricSeriesCacheBytes = defaultMetricSeriesCacheBytes(cfg.Cluster, detectMemoryBytes())
 	}
 	return opts
+}
+
+func defaultMetricSeriesCacheBytes(cfg *ClusterConfig, memory int64) int64 {
+	const maxPerEngine = 512 << 20
+	budget := int64(maxPerEngine)
+	if memory > 0 {
+		budget = memory / 12
+	}
+	shards := 1
+	if cfg != nil && len(cfg.Etcd) != 0 {
+		// A node can open every shard of a tenant, including replicas.
+		shards = cluster.ShardCount(cfg.ShardsPerTenant)
+	}
+	return max(min(budget/int64(shards), maxPerEngine), 1)
 }
 
 // warnUnflushedWAL reports the one thing a read-only open gives up: whatever the engine has

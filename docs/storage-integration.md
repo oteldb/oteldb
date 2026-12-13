@@ -295,7 +295,10 @@ residual for identity enumeration; they cannot be applied as stream attributes.
 - **Disk metric index.** File and S3 stores keep historical metric identities and postings on
   disk and evict flushed metadata from the resident head.
   `storage.metric_series_cache_bytes` accepts a positive byte size for each metric engine's
-  historical ID/watermark cache; unset uses the library's 512 MiB limit, allocated on demand.
+  series caches. Unset budgets one twelfth of the detected Go memory budget per tenant.
+  Each node divides that allowance across the tenant's configured shards, with a 512 MiB cap
+  per engine. When memory detection is unavailable, the allowance is 512 MiB per tenant.
+  Standalone uses one shard for this calculation. Cache memory grows on demand.
   This cache survives ordinary flushes and is separate from the resident head pressure target.
   For standalone engines with two pressure generations, the active generation rotates at half
   the resident head target. `storage.metric_head_rotation_bytes` can lower that threshold.
