@@ -20,7 +20,7 @@ func TestMetricLayoutOptions(t *testing.T) {
 		parseError bool
 	}{
 		{name: "defaults", data: "{}"},
-		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB", bytes: 16 << 20},
+		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB\nmetric_series_cache_bytes: 64 MiB", bytes: 16 << 20, cacheBytes: 64 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
 		{name: "zero", data: "metric_resident_head_bytes: 0", err: "must be positive"},
 		{name: "negative", data: "metric_resident_head_bytes: -1 MiB", parseError: true},
@@ -73,5 +73,33 @@ func TestMetricSeriesCacheValidation(t *testing.T) {
 		cfg := Config{MetricSeriesCacheBytes: new(value)}
 		err := cfg.validate()
 		require.ErrorContains(t, err, "metric_series_cache_bytes")
+	}
+}
+
+func TestDefaultMetricSeriesCacheBytes(t *testing.T) {
+	t.Parallel()
+
+	cluster := &ClusterConfig{
+		Etcd:            []string{"http://etcd:2379"},
+		RF:              2,
+		ShardsPerTenant: 4,
+	}
+	for _, tt := range []struct {
+		name   string
+		config *ClusterConfig
+		memory int64
+		want   int64
+	}{
+		{name: "small standalone", memory: 1 << 30, want: (1 << 30) / 12},
+		{name: "large standalone", memory: 14 << 30, want: 512 << 20},
+		{name: "inactive cluster", config: &ClusterConfig{ShardsPerTenant: 4}, memory: 14 << 30, want: 512 << 20},
+		{name: "four local shards", config: cluster, memory: 7 << 30, want: (7 << 30) / 48},
+		{name: "fallback divided across shards", config: cluster, want: 128 << 20},
+		{name: "large cluster", config: cluster, memory: 128 << 30, want: 512 << 20},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			require.Equal(t, tt.want, defaultMetricSeriesCacheBytes(tt.config, tt.memory))
+		})
 	}
 }

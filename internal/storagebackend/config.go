@@ -110,7 +110,8 @@ type Config struct {
 	// MetricHeadRotationBytes sets the active generation target independently of the resident limit.
 	MetricHeadRotationBytes *xbytes.Bytes `json:"metric_head_rotation_bytes" yaml:"metric_head_rotation_bytes"`
 	// MetricSeriesCacheBytes bounds historical ID/watermark cache memory per metric engine.
-	// Unset uses 512 MiB, allocated on demand; this is separate from the resident head target.
+	// Unset budgets one twelfth of detected memory per tenant, divided across its configured
+	// shards, up to 512 MiB per engine. Cache memory is allocated on demand.
 	MetricSeriesCacheBytes *xbytes.Bytes `json:"metric_series_cache_bytes" yaml:"metric_series_cache_bytes"`
 	// AggregateStats writes a per-series aggregate sidecar (count/sum/min/max) alongside each
 	// metric part so range-covering aggregates — and the *_over_time pushdown — can be answered
