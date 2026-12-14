@@ -1045,6 +1045,8 @@ github.com/oracle/oci-go-sdk/v65 v65.127.0/go.mod h1:YmvgbsnUfrsiJ410XAGQ1BRsrUY
 github.com/orisano/pixelmatch v0.0.0-20220722002657-fb0b55479cde/go.mod h1:nZgzbfBr3hhjoZnS66nKrHmduYNpc34ny7RK4z5/HM0=
 github.com/oteldb/storage v0.58.1-0.20261211222813-3ab973203d3f h1:UuTUBmUe5k1jAlad1wSSAoInOyd2MKytzPsM6PXjwzM=
 github.com/oteldb/storage v0.58.1-0.20261211222813-3ab973203d3f/go.mod h1:deIWR6q1xeow7s6lCSoA0lBnwzXkfOeo71PZ97kxYjo=
+github.com/oteldb/storage v0.58.1-0.20261214133536-2608b24b664c h1:7RYBc8/Jk3sbykwcR5EekZhUlSq/M25bIwHMM6z4s24=
+github.com/oteldb/storage v0.58.1-0.20261214133536-2608b24b664c/go.mod h1:uKRfWc0g/e12Ew7BKUKuoTSl3WprpPqBXJmudhBwX2M=
 github.com/outscale/osc-sdk-go/v2 v2.35.0 h1:bKR94p9KCc8ybu36k4RS5RDkC9p/7W//78CXPtOyXPo=
 github.com/outscale/osc-sdk-go/v2 v2.35.0/go.mod h1:6J8WRznaSIEXXVHhhTXisGJQgvE5fYzbf8hAw7YIGfQ=
 github.com/ovh/go-ovh v1.9.0 h1:6K8VoL3BYjVV3In9tPJUdT7qMx9h0GExN9EXx1r2kKE=
@@ -1284,6 +1286,8 @@ github.com/valyala/fastrand v1.1.0 h1:f+5HkLW4rsgzdNoleUOB69hyT9IlD2ZQh9GyDMfb5G
 github.com/valyala/fastrand v1.1.0/go.mod h1:HWqCzkrkg6QXT8V2EXWvXCoow7vLwOFN002oeRzjapQ=
 github.com/valyala/gozstd v1.27.0 h1:p2TKFyJWNf8wWgk2DetUpGVv8SyfEalP6wDLIG4Cf+w=
 github.com/valyala/gozstd v1.27.0/go.mod h1:y5Ew47GLlP37EkTB+B4s7r6A5rdaeB7ftbl9zoYiIPQ=
+github.com/valyala/gozstd v1.28.0 h1:x2AJzVWiYrdm022uKdvTKFjDZeiJGImG+O/omVBdwmU=
+github.com/valyala/gozstd v1.28.0/go.mod h1:y5Ew47GLlP37EkTB+B4s7r6A5rdaeB7ftbl9zoYiIPQ=
 github.com/valyala/histogram v1.2.0 h1:wyYGAZZt3CpwUiIb9AU/Zbllg1llXyrtApRS815OLoQ=
 github.com/valyala/histogram v1.2.0/go.mod h1:Hb4kBwb4UxsaNbbbh+RRz8ZR6pdodR57tzWUS3BUzXY=
 github.com/valyala/quicktemplate v1.8.0 h1:zU0tjbIqTRgKQzFY1L42zq0qR3eh4WoQQdIdqCysW5k=
@@ -1437,6 +1441,8 @@ go.opentelemetry.io/collector/extension/zpagesextension v0.166.0 h1:RWldj4W7amO1
 go.opentelemetry.io/collector/extension/zpagesextension v0.166.0/go.mod h1:JZfhMF895+tGT3zM34xI20oAIZkmnlIpW20IDFAatNU=
 go.opentelemetry.io/collector/featuregate v1.72.0 h1:4DzXzx56ygZWwRsThlFFB7DaGoHBAWtPQE+4cHd/uLs=
 go.opentelemetry.io/collector/featuregate v1.72.0/go.mod h1:dRYifiJa2vQ6LWpPwHny4mL82mnGWsWEVeVWw+DhYJw=
+go.opentelemetry.io/collector/featuregate v1.73.0 h1:bWcLFafHukeQREP8pxl7vYyC/SdbVmfEfo5d3Y9VS1k=
+go.opentelemetry.io/collector/featuregate v1.73.0/go.mod h1:dRYifiJa2vQ6LWpPwHny4mL82mnGWsWEVeVWw+DhYJw=
 go.opentelemetry.io/collector/filter v0.166.0 h1:ur63aYVMTZ4cYwt/E9ktGxWbIVeDbz5DwFmJQku6SYQ=
 go.opentelemetry.io/collector/filter v0.166.0/go.mod h1:54lEHrIDb5trlSjS6yFtRXF3zFjJctv4cIQhaffz17U=
 go.opentelemetry.io/collector/internal/componentalias v0.166.0 h1:9qkhb3JKhIXyIY3hgfO9RUbXcArdjJIUMoll+KTN5/k=
@@ -1453,14 +1459,19 @@ go.opentelemetry.io/collector/internal/telemetry v0.166.0 h1:BauJ44qGeYkR7khxjrF
 go.opentelemetry.io/collector/internal/telemetry v0.166.0/go.mod h1:I+Fsyi78SC4Hp1ngQ8icG7rUIuwcvWHkKDjKNmYMB9E=
 go.opentelemetry.io/collector/internal/testutil v0.166.0 h1:mLGz8ZitS2fx52+Sk60+Jmb9F8DsMDg4I1UIdfEwtS0=
 go.opentelemetry.io/collector/internal/testutil v0.166.0/go.mod h1:VkCqiUejvrsdqGEOGJkVPnjde+R8se+aVXcbR6teGWM=
+go.opentelemetry.io/collector/internal/testutil v0.167.0 h1:64YIo3L4DoSIWWlQ29z0GZlfeyMGUImSRHyVZ4solrc=
 go.opentelemetry.io/collector/otelcol v0.166.0 h1:uN4f32PHPRyWQQN2HfZm16Qaw5cGsP2w4ZnqfqgCuV8=
 go.opentelemetry.io/collector/otelcol v0.166.0/go.mod h1:nU8PCA4JPgg9+h8gMV28hpIkQuzBaZg0R9PBKPS91gU=
 go.opentelemetry.io/collector/otelcol/otelcoltest v0.166.0 h1:pWdcaGM+QNkTpCcR+1kjWuFGSLc39BKwiTpsiu6AoBc=
 go.opentelemetry.io/collector/otelcol/otelcoltest v0.166.0/go.mod h1:jfoEeI2hVIfQRPDrVzcbsZNmY5kQwvWR0p5nNt2+uHs=
 go.opentelemetry.io/collector/pdata v1.72.0 h1:F0+hRg/NDxU6CR8uBbkpfk9wjpfrlmSPOqtNN1izuNY=
 go.opentelemetry.io/collector/pdata v1.72.0/go.mod h1:c2hWgmQKKz8h5yIeK1sMIKvqsqQ5BmAeFTpjIS64Qa4=
+go.opentelemetry.io/collector/pdata v1.73.0 h1:A+1U9nzwjziWXbSJvzO21y6du3MDtR6tM0ybxZ+TICQ=
+go.opentelemetry.io/collector/pdata v1.73.0/go.mod h1:SGfc8ZtfIabNB7d5B6kYBZiC1A8aWKdNE9Gz0E6ojIE=
 go.opentelemetry.io/collector/pdata/pprofile v0.166.0 h1:JA84IpKrQQmlFOFtili6vVKJVIF3AFIUzm+0IKgScIQ=
 go.opentelemetry.io/collector/pdata/pprofile v0.166.0/go.mod h1:/82x/sE1T+vm123qdkc3oEBmNS+SquEgrkBR9a9FsBM=
+go.opentelemetry.io/collector/pdata/pprofile v0.167.0 h1:cqFzVcmtqmJ8n/ZrDc/CLM7gG9YBpq/79Nv6Re47xVg=
+go.opentelemetry.io/collector/pdata/pprofile v0.167.0/go.mod h1:ANE5Upx5M/W1IJpnLSt3sXkxn7Lq8xw8yXPs/l2FGbI=
 go.opentelemetry.io/collector/pdata/testdata v0.166.0 h1:8SEMZEjG8FWVM/jbIXA2G0A8zAfafj/gisVEYL8SWMw=
 go.opentelemetry.io/collector/pdata/testdata v0.166.0/go.mod h1:8cdimfSFY94XAy82I+ymoNQq4v6l0GtJj31TSMMQSvg=
 go.opentelemetry.io/collector/pdata/xpdata v0.166.0 h1:6si80cGPnMt0MatnXHdIOgJ8fFEbXGelyT0CNenu/lk=

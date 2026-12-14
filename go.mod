@@ -95,7 +95,7 @@ require (
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/syslogreceiver v0.166.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/receiver/webhookeventreceiver v0.166.0
-	github.com/oteldb/storage v0.58.1-0.20261211222813-3ab973203d3f
+	github.com/oteldb/storage v0.58.1-0.20261214133536-2608b24b664c
 	github.com/pierrec/lz4/v4 v4.1.35
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/common v0.74.0
@@ -141,10 +141,10 @@ require (
 	go.opentelemetry.io/collector/extension v1.72.0
 	go.opentelemetry.io/collector/extension/xextension v0.166.0
 	go.opentelemetry.io/collector/extension/zpagesextension v0.166.0
-	go.opentelemetry.io/collector/featuregate v1.72.0
+	go.opentelemetry.io/collector/featuregate v1.73.0
 	go.opentelemetry.io/collector/otelcol v0.166.0
-	go.opentelemetry.io/collector/pdata v1.72.0
-	go.opentelemetry.io/collector/pdata/pprofile v0.166.0
+	go.opentelemetry.io/collector/pdata v1.73.0
+	go.opentelemetry.io/collector/pdata/pprofile v0.167.0
 	go.opentelemetry.io/collector/pdata/xpdata v0.166.0
 	go.opentelemetry.io/collector/pipeline v1.72.0
 	go.opentelemetry.io/collector/processor v1.72.0
@@ -540,7 +540,7 @@ require (
 	github.com/ua-parser/uap-go v0.0.0-20260529044130-17c35e68e58c // indirect
 	github.com/valyala/fastjson v1.6.10 // indirect
 	github.com/valyala/fastrand v1.1.0 // indirect
-	github.com/valyala/gozstd v1.27.0 // indirect
+	github.com/valyala/gozstd v1.28.0 // indirect
 	github.com/valyala/histogram v1.2.0 // indirect
 	github.com/valyala/quicktemplate v1.8.0 // indirect
 	github.com/vbatts/tar-split v0.12.2 // indirect
