@@ -12,6 +12,9 @@ allow-dependencies-licenses:
   # ch-go uses this enum generator under BSD-2-Clause with the views disclaimer.
   # https://spdx.org/licenses/BSD-2-Clause-Views.html
   - "pkg:golang/github.com/dmarkham/enumer@1.7.2"
+  # The Go binding is MIT. The bundled zstd library offers BSD-3-Clause as a licensing option.
+  # https://github.com/valyala/gozstd/blob/v1.28.0/zstd/README.md#license
+  - "pkg:golang/github.com/valyala/gozstd@1.28.0"
   # Have a separate non-GPL license.
   - "pkg:golang/github.com/grafana/loki/pkg/push"
   # The pyroscope/api module is Apache-2.0 (its own LICENSE file), though the parent
