@@ -300,11 +300,12 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   per engine. When memory detection is unavailable, the allowance is 512 MiB per tenant.
   Standalone uses one shard for this calculation. Cache memory grows on demand.
   This cache survives ordinary flushes and is separate from the resident head pressure target.
-  For standalone engines with two pressure generations, the active generation rotates at half
-  the resident head target. `storage.metric_head_rotation_bytes` can lower that threshold.
-  `storage.metric_resident_head_bytes` accepts a positive byte size; unset uses the library's
-  128 MiB target. One atomic batch may exceed the target, and the next write applies pressure
-  maintenance. Large old WALs can require a larger target to replay without changing the journal.
+  With two pressure generations, the active generation rotates at half the resident head target.
+  `storage.metric_head_rotation_bytes` can lower that threshold. Unset
+  `storage.metric_resident_head_bytes` uses 128 MiB on a standalone node. A clustered node divides
+  one third of its effective memory budget across its metric engines. An explicit setting overrides
+  the target per engine. An atomic append can exceed its target, and the next write applies
+  pressure maintenance. Large old WALs can require a larger target to replay without changing the journal.
   Existing part identities remain readable. Upgrade all readers before opening a new store
   with a layout that those readers do not support.
   Admin signal counts include `series_complete`; a false value means the preserved count is
