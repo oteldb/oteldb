@@ -109,6 +109,8 @@ type Config struct {
 	MetricResidentHeadBytes *xbytes.Bytes `json:"metric_resident_head_bytes" yaml:"metric_resident_head_bytes"`
 	// MetricHeadRotationBytes sets the active generation target independently of the resident limit.
 	MetricHeadRotationBytes *xbytes.Bytes `json:"metric_head_rotation_bytes" yaml:"metric_head_rotation_bytes"`
+	// MetricSeriesReferences opts into compact indexes for separate-series metric catalogs.
+	MetricSeriesReferences bool `json:"metric_series_references" yaml:"metric_series_references"`
 	// MetricSeriesCacheBytes bounds historical ID/watermark cache memory per metric engine.
 	// Unset budgets one twelfth of detected memory per tenant, divided across its configured
 	// shards, up to 512 MiB per engine. Cache memory is allocated on demand.
@@ -255,6 +257,9 @@ func (cfg *Config) validate() error {
 	}
 	if cfg.MergeConcurrency < 0 {
 		return errors.New("merge_concurrency must not be negative")
+	}
+	if cfg.MetricSeriesReferences && !cfg.ReadOnly && cfg.Backend != "file" && cfg.Backend != "s3" {
+		return errors.New("metric_series_references requires a durable file or S3 backend")
 	}
 	switch cfg.MetricCompactionDuplicatePolicy {
 	case "", storage.MetricCompactionDuplicateAny, storage.MetricCompactionDuplicateLastWriteWins:

@@ -16,10 +16,13 @@ func TestMetricLayoutOptions(t *testing.T) {
 		name, data string
 		bytes      int64
 		cacheBytes int64
+		references bool
 		err        string
 		parseError bool
 	}{
 		{name: "defaults", data: "{}"},
+		{name: "references", data: "backend: file\nmetric_series_references: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, references: true},
+		{name: "ephemeral references", data: "backend: memory\nmetric_series_references: true", err: "metric_series_references requires a durable"},
 		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB\nmetric_series_cache_bytes: 64 MiB", bytes: 16 << 20, cacheBytes: 64 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
 		{name: "zero", data: "metric_resident_head_bytes: 0", err: "must be positive"},
@@ -48,6 +51,7 @@ func TestMetricLayoutOptions(t *testing.T) {
 			opts := storeOptions(cfg, cacheSettings{MaxQuery: 123})
 			require.Equal(t, tc.bytes, opts.MetricResidentHeadBytes)
 			require.Equal(t, tc.cacheBytes, opts.MetricSeriesCacheBytes)
+			require.Equal(t, tc.references, opts.MetricSeriesReferences)
 			require.EqualValues(t, 123, opts.MaxQueryBytes)
 		})
 	}
