@@ -50,7 +50,7 @@ require (
 	github.com/mattn/go-isatty v0.0.24
 	github.com/maypok86/otter v1.2.4
 	github.com/moby/moby/api v1.57.1
-	github.com/moby/moby/client v0.6.3
+	github.com/moby/moby/client v0.6.4
 	github.com/ogen-go/ogen v1.27.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/countconnector v0.159.0
 	github.com/open-telemetry/opentelemetry-collector-contrib/connector/exceptionsconnector v0.166.0
