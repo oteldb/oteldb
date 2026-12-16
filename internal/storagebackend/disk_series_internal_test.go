@@ -17,12 +17,17 @@ func TestMetricLayoutOptions(t *testing.T) {
 		bytes      int64
 		cacheBytes int64
 		references bool
+		ids64      bool
 		err        string
 		parseError bool
 	}{
 		{name: "defaults", data: "{}"},
 		{name: "compact series references", data: "backend: file\nmetric_compact_series_references: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, references: true},
 		{name: "ephemeral references", data: "backend: memory\nmetric_compact_series_references: true", err: "metric_compact_series_references requires a durable"},
+		{name: "64-bit IDs on file", data: "backend: file\nmetric_64bit_series_ids: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, ids64: true},
+		{name: "64-bit IDs read only", data: "backend: s3\nread_only: true\nmetric_64bit_series_ids: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, ids64: true},
+		{name: "64-bit IDs on memory", data: "backend: memory\nmetric_64bit_series_ids: true", err: "metric_64bit_series_ids requires a durable"},
+		{name: "conflicting metric layouts", data: "backend: file\nmetric_64bit_series_ids: true\nmetric_compact_series_references: true", err: "mutually exclusive"},
 		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB\nmetric_series_cache_bytes: 64 MiB", bytes: 16 << 20, cacheBytes: 64 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
 		{name: "zero", data: "metric_resident_head_bytes: 0", err: "must be positive"},
@@ -52,6 +57,7 @@ func TestMetricLayoutOptions(t *testing.T) {
 			require.Equal(t, tc.bytes, opts.MetricResidentHeadBytes)
 			require.Equal(t, tc.cacheBytes, opts.MetricSeriesCacheBytes)
 			require.Equal(t, tc.references, opts.MetricSeriesReferences)
+			require.Equal(t, tc.ids64, opts.MetricAssignedIDs)
 			require.EqualValues(t, 123, opts.MaxQueryBytes)
 		})
 	}
@@ -61,6 +67,14 @@ func TestMetricLayoutOptions(t *testing.T) {
 	require.True(t, cfg.MetricCompactSeriesReferences)
 	require.EqualValues(t, 32<<20, *cfg.MetricResidentHeadBytes)
 	require.EqualValues(t, 64<<20, *cfg.MetricSeriesCacheBytes)
+}
+
+func TestMetric64BitSeriesIDsJSON(t *testing.T) {
+	t.Parallel()
+	var cfg Config
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_64bit_series_ids":true}`), &cfg))
+	require.NoError(t, cfg.validate())
+	require.True(t, storeOptions(cfg, cacheSettings{}).MetricAssignedIDs)
 }
 
 func TestMetricResidentHeadValidation(t *testing.T) {

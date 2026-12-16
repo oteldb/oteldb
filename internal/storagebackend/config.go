@@ -111,6 +111,8 @@ type Config struct {
 	MetricHeadRotationBytes *xbytes.Bytes `json:"metric_head_rotation_bytes" yaml:"metric_head_rotation_bytes"`
 	// MetricCompactSeriesReferences uses compact dictionary references while retaining canonical metric series IDs.
 	MetricCompactSeriesReferences bool `json:"metric_compact_series_references" yaml:"metric_compact_series_references"`
+	// Metric64BitSeriesIDs enables stable 64-bit metric series IDs on a fresh durable catalog.
+	Metric64BitSeriesIDs bool `json:"metric_64bit_series_ids" yaml:"metric_64bit_series_ids"`
 	// MetricSeriesCacheBytes bounds historical ID/watermark cache memory per metric engine.
 	// Unset budgets one twelfth of detected memory per tenant, divided across its configured
 	// shards, up to 512 MiB per engine. Cache memory is allocated on demand.
@@ -260,6 +262,14 @@ func (cfg *Config) validate() error {
 	}
 	if cfg.MetricCompactSeriesReferences && !cfg.ReadOnly && cfg.Backend != "file" && cfg.Backend != "s3" {
 		return errors.New("metric_compact_series_references requires a durable file or S3 backend")
+	}
+	if cfg.Metric64BitSeriesIDs {
+		if cfg.Backend != "file" && cfg.Backend != "s3" {
+			return errors.New("metric_64bit_series_ids requires a durable file or S3 backend")
+		}
+		if cfg.MetricCompactSeriesReferences {
+			return errors.New("metric_64bit_series_ids and metric_compact_series_references are mutually exclusive")
+		}
 	}
 	switch cfg.MetricCompactionDuplicatePolicy {
 	case "", storage.MetricCompactionDuplicateAny, storage.MetricCompactionDuplicateLastWriteWins:
