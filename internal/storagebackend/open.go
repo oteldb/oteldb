@@ -158,7 +158,7 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		zap.Int64("metric_resident_head_bytes", settings.MetricResidentHeadBytes),
 		zap.Int64("metric_head_rotation_bytes", settings.MetricHeadRotationBytes),
 		zap.Bool("metric_compact_series_references", settings.MetricSeriesReferences),
-		zap.Bool("metric_64bit_series_ids", settings.MetricAssignedIDs),
+		zap.Bool("metric_64bit_series_ids", store.Uses64BitMetricSeriesIDs()),
 		zap.Int64("metric_series_cache_bytes", settings.MetricSeriesCacheBytes),
 		zap.Bool("reject_out_of_retention", cfg.RejectOutOfRetention),
 	)
@@ -198,10 +198,9 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 func storeOptions(cfg Config, caches cacheSettings) storage.Options {
 	walSync, _ := walSyncMode(cfg.WALSync) // Open validates the mode before mapping options.
 	opts := storage.Options{
-		WALSync:           walSync,
-		MetricAssignedIDs: cfg.Metric64BitSeriesIDs,
-		MaxQueryBytes:     caches.MaxQuery,
-		ReadOnly:          cfg.ReadOnly,
+		WALSync:       walSync,
+		MaxQueryBytes: caches.MaxQuery,
+		ReadOnly:      cfg.ReadOnly,
 	}
 	if !cfg.ReadOnly {
 		opts.MetricPressureGenerations = cfg.MetricPressureGenerations
