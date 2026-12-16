@@ -21,8 +21,8 @@ func TestMetricLayoutOptions(t *testing.T) {
 		parseError bool
 	}{
 		{name: "defaults", data: "{}"},
-		{name: "references", data: "backend: file\nmetric_series_references: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, references: true},
-		{name: "ephemeral references", data: "backend: memory\nmetric_series_references: true", err: "metric_series_references requires a durable"},
+		{name: "compact series references", data: "backend: file\nmetric_compact_series_references: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, references: true},
+		{name: "ephemeral references", data: "backend: memory\nmetric_compact_series_references: true", err: "metric_compact_series_references requires a durable"},
 		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB\nmetric_series_cache_bytes: 64 MiB", bytes: 16 << 20, cacheBytes: 64 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
 		{name: "zero", data: "metric_resident_head_bytes: 0", err: "must be positive"},
@@ -56,8 +56,9 @@ func TestMetricLayoutOptions(t *testing.T) {
 		})
 	}
 	var cfg Config
-	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_resident_head_bytes":"32 MiB","metric_series_cache_bytes":"64 MiB"}`), &cfg))
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_compact_series_references":true,"metric_resident_head_bytes":"32 MiB","metric_series_cache_bytes":"64 MiB"}`), &cfg))
 	require.NoError(t, cfg.validate())
+	require.True(t, cfg.MetricCompactSeriesReferences)
 	require.EqualValues(t, 32<<20, *cfg.MetricResidentHeadBytes)
 	require.EqualValues(t, 64<<20, *cfg.MetricSeriesCacheBytes)
 }

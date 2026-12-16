@@ -323,10 +323,10 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   Separate-series catalogs always use independent
   metric chunks. The async pressure pipeline supports parallel sample parts and up to two
   frozen generations with this layout.
-- **Compact metric references.** `storage.metric_series_references: true` enables 64-bit series
-  references in eligible metric parts on separate-series catalogs. Upgrade all readers and
-  replicas before enabling the option. Turning it off stops new compact writes. Existing
-  compact parts still require a reader that supports the format.
+- **Compact metric series references.** `storage.metric_compact_series_references: true` stores
+  64-bit dictionary references in eligible metric parts. The dictionary retains the canonical
+  128-bit series IDs. Upgrade readers and replicas before enabling the option. Turning it off
+  stops new compact writes. Existing compact parts still require a reader that supports the format.
 - **Bounded generation overlap** defaults to two frozen
   generations to build independently, with ordered catalog publication and WAL checkpoints.
   Set `storage.metric_pressure_generations: 1` to allow one frozen generation.
