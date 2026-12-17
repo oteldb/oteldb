@@ -684,3 +684,5 @@ require (
 
 // Keep Kubernetes 0.37 on the structured-merge-diff/v6 API used by main.
 replace k8s.io/kube-openapi => k8s.io/kube-openapi v0.0.0-20260821135717-be32def86098
+
+replace github.com/open-telemetry/opentelemetry-collector-contrib/receiver/prometheusreceiver => ./third_party/prometheusreceiver
