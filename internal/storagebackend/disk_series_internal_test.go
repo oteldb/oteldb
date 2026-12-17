@@ -16,6 +16,7 @@ func TestMetricLayoutOptions(t *testing.T) {
 	for _, tc := range []struct {
 		name, data string
 		bytes      int64
+		rotation   int64
 		cacheBytes int64
 		references bool
 		err        string
@@ -26,6 +27,12 @@ func TestMetricLayoutOptions(t *testing.T) {
 		{name: "ephemeral references", data: "backend: memory\nmetric_compact_series_references: true", err: "metric_compact_series_references requires a durable"},
 		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB\nmetric_series_cache_bytes: 64 MiB", bytes: 16 << 20, cacheBytes: 64 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
+		{
+			name:     "cluster-rotation-with-automatic-head",
+			data:     "backend: file\ncluster:\n  etcd: [http://etcd:2379]\nmetric_head_rotation_bytes: 192 MiB\nmetric_series_cache_bytes: 64 MiB",
+			rotation: 192 << 20, cacheBytes: 64 << 20,
+		},
+		{name: "standalone-rotation-over-limit", data: "backend: file\nmetric_head_rotation_bytes: 192 MiB", err: "metric_head_rotation_bytes"},
 		{name: "zero", data: "metric_resident_head_bytes: 0", err: "must be positive"},
 		{name: "negative", data: "metric_resident_head_bytes: -1 MiB", parseError: true},
 		{name: "cache", data: "backend: file\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20},
@@ -55,6 +62,7 @@ func TestMetricLayoutOptions(t *testing.T) {
 			require.NoError(t, err)
 			opts := storeOptions(cfg, cacheSettings{MaxQuery: 123})
 			require.Equal(t, tc.bytes, opts.MetricResidentHeadBytes)
+			require.Equal(t, tc.rotation, opts.MetricHeadRotationBytes)
 			require.Equal(t, tc.cacheBytes, opts.MetricSeriesCacheBytes)
 			require.Equal(t, tc.references, opts.MetricSeriesReferences)
 			require.EqualValues(t, 123, opts.MaxQueryBytes)

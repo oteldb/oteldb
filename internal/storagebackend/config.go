@@ -104,8 +104,8 @@ type Config struct {
 	// MetricPressureGenerations bounds frozen generations on standalone disk engines with overlapping
 	// flushes. Zero defaults to two.
 	MetricPressureGenerations int `json:"metric_pressure_generations" yaml:"metric_pressure_generations"`
-	// MetricResidentHeadBytes targets resident metric head memory in disk-index mode. Unset uses 128 MiB.
-	// One atomic batch may exceed this target; the next write applies pressure maintenance.
+	// MetricResidentHeadBytes sets a resident metric head target per engine.
+	// Unset uses 128 MiB standalone or a share of the node's head budget in a cluster.
 	MetricResidentHeadBytes *xbytes.Bytes `json:"metric_resident_head_bytes" yaml:"metric_resident_head_bytes"`
 	// MetricHeadRotationBytes sets the active generation target independently of the resident limit.
 	MetricHeadRotationBytes *xbytes.Bytes `json:"metric_head_rotation_bytes" yaml:"metric_head_rotation_bytes"`
@@ -314,7 +314,10 @@ func (cfg *Config) validate() error {
 		if cfg.MetricResidentHeadBytes != nil {
 			resident = *cfg.MetricResidentHeadBytes
 		}
-		if cfg.MetricPressureGenerations == 1 || *cfg.MetricHeadRotationBytes == 0 || *cfg.MetricHeadRotationBytes > resident/2 {
+		autoCluster := cfg.Cluster != nil && len(cfg.Cluster.Etcd) != 0 && !cfg.ReadOnly &&
+			(cfg.Backend == "file" || cfg.Backend == "s3") && cfg.MetricResidentHeadBytes == nil
+		if cfg.MetricPressureGenerations == 1 || *cfg.MetricHeadRotationBytes == 0 ||
+			!autoCluster && *cfg.MetricHeadRotationBytes > resident/2 {
 			return errors.New("metric_head_rotation_bytes requires two generations and a positive size at most half the resident limit")
 		}
 	}
