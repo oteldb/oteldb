@@ -109,6 +109,10 @@ type Config struct {
 	MetricResidentHeadBytes *xbytes.Bytes `json:"metric_resident_head_bytes" yaml:"metric_resident_head_bytes"`
 	// MetricHeadRotationBytes sets the active generation target independently of the resident limit.
 	MetricHeadRotationBytes *xbytes.Bytes `json:"metric_head_rotation_bytes" yaml:"metric_head_rotation_bytes"`
+	// MetricCompactSeriesReferences uses compact dictionary references while retaining canonical metric series IDs.
+	MetricCompactSeriesReferences bool `json:"metric_compact_series_references" yaml:"metric_compact_series_references"`
+	// RemovedMetric64BitSeriesIDs points older configs to the build tag.
+	RemovedMetric64BitSeriesIDs removedMetric64BitSeriesIDs `json:"metric_64bit_series_ids,omitempty" yaml:"metric_64bit_series_ids,omitempty"`
 	// MetricSeriesCacheBytes bounds historical ID/watermark cache memory per metric engine.
 	// Unset budgets one twelfth of detected memory per tenant, divided across its configured
 	// shards, up to 512 MiB per engine. Cache memory is allocated on demand.
@@ -237,6 +241,22 @@ func (*removedTraceMergeOptOut) UnmarshalYAML(*yaml.Node) error {
 // UnmarshalJSON rejects the removed config key.
 func (*removedTraceMergeOptOut) UnmarshalJSON([]byte) error { return removedTraceMergeOptOutError() }
 
+type removedMetric64BitSeriesIDs []byte
+
+func removedMetric64BitSeriesIDsError() error {
+	return errors.New("metric_64bit_series_ids moved to the oteldb_metric_series_ids_64 build tag")
+}
+
+// UnmarshalYAML rejects the removed config key.
+func (*removedMetric64BitSeriesIDs) UnmarshalYAML(*yaml.Node) error {
+	return removedMetric64BitSeriesIDsError()
+}
+
+// UnmarshalJSON rejects the removed config key.
+func (*removedMetric64BitSeriesIDs) UnmarshalJSON([]byte) error {
+	return removedMetric64BitSeriesIDsError()
+}
+
 // validate reports a byte setting that arrived negative. Every one of these reads a negative as
 // "off" — no cache, no admission control, no bound — so one would silently remove the bound it
 // names, decode_memory_bytes most sharply: losing it removes the ceiling that keeps query
@@ -255,6 +275,12 @@ func (cfg *Config) validate() error {
 	}
 	if cfg.MergeConcurrency < 0 {
 		return errors.New("merge_concurrency must not be negative")
+	}
+	if cfg.MetricCompactSeriesReferences && !cfg.ReadOnly && cfg.Backend != "file" && cfg.Backend != "s3" {
+		return errors.New("metric_compact_series_references requires a durable file or S3 backend")
+	}
+	if signal.MetricSeriesIDBits == 64 && cfg.MetricCompactSeriesReferences && !cfg.ReadOnly {
+		return errors.New("metric_compact_series_references is incompatible with the 64-bit metric ID build")
 	}
 	switch cfg.MetricCompactionDuplicatePolicy {
 	case "", storage.MetricCompactionDuplicateAny, storage.MetricCompactionDuplicateLastWriteWins:
