@@ -23,7 +23,11 @@ func (b *Backend) consumeProjectedMetrics(ctx context.Context, md pmetric.Metric
 	if !projector.Prepare(md) {
 		return false, nil
 	}
-	_, err := b.store.WriteProjectedMetrics(ctx, projector.Project)
+	project := projector.Project
+	if b.store.Uses64BitMetricSeriesIDs() {
+		project = projector.ProjectSamples
+	}
+	_, err := b.store.WriteProjectedMetrics(ctx, project)
 	if errors.Is(err, storage.ErrMetricProjectionUnsupported) {
 		return false, nil
 	}

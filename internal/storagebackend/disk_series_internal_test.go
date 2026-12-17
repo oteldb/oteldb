@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/go-faster/yaml"
+	"github.com/oteldb/storage/signal"
 	"github.com/stretchr/testify/require"
 
 	"github.com/oteldb/oteldb/internal/xbytes"
@@ -17,10 +18,13 @@ func TestMetricLayoutOptions(t *testing.T) {
 		bytes      int64
 		rotation   int64
 		cacheBytes int64
+		references bool
 		err        string
 		parseError bool
 	}{
 		{name: "defaults", data: "{}"},
+		{name: "compact series references", data: "backend: file\nmetric_compact_series_references: true\nmetric_series_cache_bytes: 64 MiB", cacheBytes: 64 << 20, references: true},
+		{name: "ephemeral references", data: "backend: memory\nmetric_compact_series_references: true", err: "metric_compact_series_references requires a durable"},
 		{name: "bounded", data: "backend: file\nmetric_resident_head_bytes: 16 MiB\nmetric_series_cache_bytes: 64 MiB", bytes: 16 << 20, cacheBytes: 64 << 20},
 		{name: "head-target", data: "metric_resident_head_bytes: 8 MiB", bytes: 8 << 20},
 		{
@@ -47,6 +51,10 @@ func TestMetricLayoutOptions(t *testing.T) {
 			require.NoError(t, err)
 			cfg.SetDefaults()
 			err = cfg.validate()
+			if tc.references && signal.MetricSeriesIDBits == 64 {
+				require.ErrorContains(t, err, "incompatible with the 64-bit metric ID build")
+				return
+			}
 			if tc.err != "" {
 				require.ErrorContains(t, err, tc.err)
 				return
@@ -56,14 +64,29 @@ func TestMetricLayoutOptions(t *testing.T) {
 			require.Equal(t, tc.bytes, opts.MetricResidentHeadBytes)
 			require.Equal(t, tc.rotation, opts.MetricHeadRotationBytes)
 			require.Equal(t, tc.cacheBytes, opts.MetricSeriesCacheBytes)
+			require.Equal(t, tc.references, opts.MetricSeriesReferences)
 			require.EqualValues(t, 123, opts.MaxQueryBytes)
 		})
 	}
 	var cfg Config
-	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_resident_head_bytes":"32 MiB","metric_series_cache_bytes":"64 MiB"}`), &cfg))
-	require.NoError(t, cfg.validate())
+	require.NoError(t, json.Unmarshal([]byte(`{"backend":"file","metric_compact_series_references":true,"metric_resident_head_bytes":"32 MiB","metric_series_cache_bytes":"64 MiB"}`), &cfg))
+	err := cfg.validate()
+	if signal.MetricSeriesIDBits == 64 {
+		require.ErrorContains(t, err, "incompatible with the 64-bit metric ID build")
+	} else {
+		require.NoError(t, err)
+	}
+	require.True(t, cfg.MetricCompactSeriesReferences)
 	require.EqualValues(t, 32<<20, *cfg.MetricResidentHeadBytes)
 	require.EqualValues(t, 64<<20, *cfg.MetricSeriesCacheBytes)
+}
+
+func TestRemovedMetric64BitSeriesIDsConfig(t *testing.T) {
+	t.Parallel()
+	const message = "metric_64bit_series_ids moved to the oteldb_metric_series_ids_64 build tag"
+	var cfg Config
+	require.ErrorContains(t, yaml.Unmarshal([]byte("metric_64bit_series_ids: true"), &cfg), message)
+	require.ErrorContains(t, json.Unmarshal([]byte(`{"metric_64bit_series_ids":true}`), &cfg), message)
 }
 
 func TestMetricResidentHeadValidation(t *testing.T) {

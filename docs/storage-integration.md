@@ -319,11 +319,20 @@ residual for identity enumeration; they cannot be applied as stream attributes.
 - **Overlapping metric pressure flush** lets writes continue while frozen generations are encoded.
   It turns on automatically for standalone, writable disk-index engines with a local WAL or
   explicit `wal_sync: off`. Reaching the aggregate active/frozen head target applies backpressure.
-- **Shared metric series.** New standalone catalogs on backends with native bounded reads store
-  descriptors and postings in shared metadata runs. Existing catalogs retain their layout,
-  and clustered engines use part-local indexes. Separate-series catalogs always use independent
+- **Shared metric series.** New standalone and clustered catalogs on supported durable backends
+  store descriptors and postings in shared metadata runs. Existing catalogs retain their layout.
+  Separate-series catalogs always use independent
   metric chunks. The async pressure pipeline supports parallel sample parts and up to two
   frozen generations with this layout.
+- **Compact metric series references.** `storage.metric_compact_series_references: true` stores
+  64-bit dictionary references in eligible metric parts. The dictionary retains the canonical
+  128-bit series IDs. Upgrade readers and replicas before enabling the option. Turning it off
+  stops new compact writes. Existing compact parts still require a reader that supports the format.
+- **64-bit metric series IDs.** Build with `-tags oteldb_metric_series_ids_64` to use
+  stable 64-bit IDs for durable metric catalogs on file or S3 storage. Start with a
+  fresh metric catalog and use tagged binaries on every node that opens it. A binary
+  refuses a durable metric catalog created with the other ID width.
+  `metric_compact_series_references` is available in the default build.
 - **Bounded generation overlap** defaults to two frozen
   generations to build independently, with ordered catalog publication and WAL checkpoints.
   Set `storage.metric_pressure_generations: 1` to allow one frozen generation.
