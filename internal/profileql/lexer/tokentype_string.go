@@ -26,9 +26,9 @@ const _TokenType_name = "InvalidEOFIdentStringCommaOpenBraceCloseBraceEqNotEqReN
 var _TokenType_index = [...]uint8{0, 7, 10, 15, 21, 26, 35, 45, 47, 52, 54, 59}
 
 func (i TokenType) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_TokenType_index)-1 {
+	if i < 0 || i > 10 {
 		return "TokenType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _TokenType_name[_TokenType_index[idx]:_TokenType_index[idx+1]]
 }
