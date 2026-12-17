@@ -327,11 +327,11 @@ residual for identity enumeration; they cannot be applied as stream attributes.
   64-bit dictionary references in eligible metric parts. The dictionary retains the canonical
   128-bit series IDs. Upgrade readers and replicas before enabling the option. Turning it off
   stops new compact writes. Existing compact parts still require a reader that supports the format.
-- **64-bit metric series IDs.** `storage.metric_64bit_series_ids: true` creates a fresh metric
-  catalog with stable 64-bit IDs on file or S3 storage. Use the same setting on every writer,
-  replica, and read-only node that opens that catalog. This setting and
-  `metric_compact_series_references` are mutually exclusive. Existing catalogs retain their
-  original ID format.
+- **64-bit metric series IDs.** Build with `-tags oteldb_metric_series_ids_64` to use
+  stable 64-bit IDs for durable metric catalogs on file or S3 storage. Start with a
+  fresh metric catalog and use tagged binaries on every node that opens it. A binary
+  refuses a durable metric catalog created with the other ID width.
+  `metric_compact_series_references` is available in the default build.
 - **Bounded generation overlap** defaults to two frozen
   generations to build independently, with ordered catalog publication and WAL checkpoints.
   Set `storage.metric_pressure_generations: 1` to allow one frozen generation.
