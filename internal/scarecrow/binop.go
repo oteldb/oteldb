@@ -16,7 +16,8 @@ import (
 // arithmetic does not.
 func changesMetricSchema(op parser.ItemType) bool {
 	switch op {
-	case parser.ADD, parser.SUB, parser.DIV, parser.MUL, parser.POW, parser.MOD, parser.ATAN2:
+	case parser.ADD, parser.SUB, parser.DIV, parser.MUL, parser.POW, parser.MOD, parser.ATAN2,
+		parser.BITAND, parser.BITOR, parser.BITXOR:
 		return true
 	default:
 		return false
@@ -41,6 +42,8 @@ func binopEval(op parser.ItemType, l, r float64) (v float64, keep bool) {
 		return math.Mod(l, r), true
 	case parser.ATAN2:
 		return math.Atan2(l, r), true
+	case parser.BITAND, parser.BITOR, parser.BITXOR:
+		return evalBitwise(op, l, r), true
 	case parser.EQLC:
 		return l, l == r
 	case parser.NEQ:
@@ -56,6 +59,29 @@ func binopEval(op parser.ItemType, l, r float64) (v float64, keep bool) {
 	default:
 		return math.NaN(), false
 	}
+}
+
+func isBitwise(op parser.ItemType) bool {
+	return op == parser.BITAND || op == parser.BITOR || op == parser.BITXOR
+}
+
+func evalBitwise(op parser.ItemType, left, right float64) float64 {
+	if !exactUnsignedInteger(left) || !exactUnsignedInteger(right) {
+		return math.NaN()
+	}
+	l, r := uint64(left), uint64(right)
+	switch op {
+	case parser.BITAND:
+		return float64(l & r)
+	case parser.BITOR:
+		return float64(l | r)
+	default:
+		return float64(l ^ r)
+	}
+}
+
+func exactUnsignedInteger(v float64) bool {
+	return v >= 0 && v < 1<<53 && math.Trunc(v) == v
 }
 
 // isComparison reports whether op is a filtering comparison.
@@ -201,7 +227,11 @@ func (o *vectorScalarBinop) Schema(ctx context.Context) (*Schema, error) {
 
 	series := make([]labels.Labels, in.Len())
 	for i, ls := range in.Series {
-		series[i] = dropMetricName(ls)
+		if isBitwise(o.op) {
+			series[i] = labels.NewBuilder(ls).Del(model.MetricNameLabel, model.MetricTypeLabel, model.MetricUnitLabel).Labels()
+		} else {
+			series[i] = dropMetricName(ls)
+		}
 	}
 
 	o.schema = NewSchema(series)
@@ -301,6 +331,9 @@ func resultLabels(many, one labels.Labels, op parser.ItemType, matching *parser.
 
 	if dropName || changesMetricSchema(op) {
 		lb.Del(model.MetricNameLabel)
+	}
+	if isBitwise(op) {
+		lb.Del(model.MetricTypeLabel, model.MetricUnitLabel)
 	}
 
 	if matching.Card == parser.CardOneToOne {

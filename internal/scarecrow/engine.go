@@ -218,8 +218,9 @@ type query struct {
 	interval   time.Duration
 	lookback   time.Duration
 
-	cancel func()
-	stats  *stats.Statistics
+	cancel    func()
+	stats     *stats.Statistics
+	reference promql.Query
 	// budget is the query's sample allowance, created in Exec and shared by every EvalContext
 	// the query builds.
 	budget      *sampleBudget
@@ -234,7 +235,12 @@ func (q *query) Statement() parser.Statement { return nil }
 
 func (q *query) Stats() *stats.Statistics { return q.stats }
 
-func (q *query) Close() {}
+func (q *query) Close() {
+	if q.reference != nil {
+		q.reference.Close()
+		q.reference = nil
+	}
+}
 
 func (q *query) Cancel() {
 	if q.cancel != nil {
@@ -269,6 +275,16 @@ func (q *query) Exec(ctx context.Context) *promql.Result {
 	v, err := q.exec(ctx)
 
 	span.SetAttributes(attribute.Int64("promql.samples_read", q.budget.Used()))
+
+	if errors.Is(err, errNativeHistogram) && q.queryable != nil && hasBitwise(q.expr) {
+		result := q.execBitwiseWithHistograms(ctx)
+		if result.Err != nil {
+			xspan.Fail(span, result.Err)
+		} else {
+			span.SetStatus(codes.Ok, "")
+		}
+		return result
+	}
 
 	if err != nil {
 		// A canceled or expired context surfaces as a storage/iteration error deep in the tree;

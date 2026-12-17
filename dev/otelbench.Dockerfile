@@ -7,6 +7,7 @@ ARG GOPROXY=https://proxy.golang.org,direct
 WORKDIR /app
 
 COPY go.mod go.sum ../
+COPY third_party/prometheusreceiver/go.mod third_party/prometheusreceiver/go.sum /third_party/prometheusreceiver/
 ENV GOPROXY=${GOPROXY}
 RUN go mod download
 
