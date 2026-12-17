@@ -9,6 +9,8 @@ import (
 	"github.com/prometheus/prometheus/tsdb/chunkenc"
 )
 
+var errNativeHistogram = errors.Wrap(ErrUnsupported, "native histogram samples")
+
 // queryableScanner adapts a row-oriented storage.Queryable to the columnar [Scanner] seam by
 // draining each series' chunk iterator into a pair of slices.
 //
@@ -105,7 +107,7 @@ func (it *queryableIterator) Next(ctx context.Context) (*Samples, error) {
 		it.iter = s.Iterator(it.iter)
 		for typ := it.iter.Next(); typ != chunkenc.ValNone; typ = it.iter.Next() {
 			if typ != chunkenc.ValFloat {
-				return nil, unsupportedf("native histogram samples in series %s", s.Labels())
+				return nil, errors.Wrapf(errNativeHistogram, "series %s", s.Labels())
 			}
 			t, v := it.iter.At()
 			if t < it.mint || t > it.maxt {

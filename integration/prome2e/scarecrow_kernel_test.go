@@ -21,7 +21,7 @@ import (
 	"github.com/oteldb/oteldb/internal/storagebackend"
 )
 
-func TestScarecrowUnaryKernelsNativeHTTP(t *testing.T) {
+func TestScarecrowKernelsNativeHTTP(t *testing.T) {
 	for _, state := range []string{"head", "parts"} {
 		t.Run(state, func(t *testing.T) {
 			store, err := storage.InMemory()
@@ -59,6 +59,7 @@ func TestScarecrowUnaryKernelsNativeHTTP(t *testing.T) {
 			}{
 				{"abs", "abs(kernel_gauge)", 0, func(i int) float64 { return float64(i) }},
 				{"mad", "mad_over_time(kernel_gauge[64s])", 100, func(int) float64 { return 16 }},
+				{"bitand", "abs(kernel_gauge) bitand 4294967297", 0, func(i int) float64 { return float64(i & 1) }},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					response, err := client.GetQueryRange(t.Context(), promapi.GetQueryRangeParams{
