@@ -108,7 +108,7 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/testcontainers/testcontainers-go v0.45.0
 	github.com/valyala/bytebufferpool v1.0.0
-	github.com/zeebo/xxh3 v1.2.0
+	github.com/zeebo/xxh3 v1.2.1
 	go.etcd.io/etcd/client/v3 v3.7.4
 	go.etcd.io/etcd/server/v3 v3.7.4
 	go.opentelemetry.io/collector/component v1.73.0
