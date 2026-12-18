@@ -154,12 +154,16 @@ type fetchOptions struct {
 // batches for [lo, hi]. Shared by the entry-materialization path (EvalPipeline) and the bucketed
 // sampling path (bucketSamplingNode.EvalBucketedSample).
 func (n *logStreamNode) fetchBatches(ctx context.Context, lo, hi int64, opts fetchOptions) (_ []*fetch.Batch, selectorPushed bool, rerr error) {
+	tenant, err := n.q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, false, err
+	}
 	ctx, span := n.q.b.tracer.Start(ctx, "storagebackend.logs.fetch")
 	defer func() { xspan.End(span, rerr) }()
 	// Identity matchers and per-record conditions run before row materialization.
-	matchers, selConds, selectorPushed := n.streamFilters(ctx, lo, hi)
+	matchers, selConds, selectorPushed := n.streamFilters(ctx, tenant, lo, hi)
 	req := fetch.Request{
-		Tenant:     n.q.b.tenant,
+		Tenant:     tenant,
 		Signal:     signal.Log,
 		Start:      lo,
 		End:        hi,
@@ -200,7 +204,7 @@ func (n *logStreamNode) fetchBatches(ctx context.Context, lo, hi int64, opts fet
 	}
 
 	readCtx, readSpan := n.q.b.tracer.Start(ctx, "storagebackend.logs.read")
-	it, err := n.q.b.src.LogFetcher(n.q.b.tenant).Fetch(readCtx, req)
+	it, err := n.q.b.src.LogFetcher(tenant).Fetch(readCtx, req)
 	xspan.End(readSpan, err)
 	if err != nil {
 		return nil, false, errors.Wrap(err, "fetch logs")
@@ -350,7 +354,7 @@ func (n *logStreamNode) materializeRange(selector preparedSelector, batches []*f
 // selectorPushed reports whether every selector matcher is applied exactly by the returned filters,
 // so a fetched record needs no in-memory matchSelector re-check (used by the bucketed sampling fast
 // path). It shares the single LogKeys lookup.
-func (n *logStreamNode) streamFilters(ctx context.Context, lo, hi int64) (matchers []fetch.Matcher, conditions []fetch.Condition, selectorPushed bool) {
+func (n *logStreamNode) streamFilters(ctx context.Context, tenant signal.TenantID, lo, hi int64) (matchers []fetch.Matcher, conditions []fetch.Condition, selectorPushed bool) {
 	ctx, span := n.q.b.tracer.Start(ctx, "storagebackend.logs.resolveFilters")
 	defer span.End()
 	wanted := map[string]preparedSelector{}
@@ -379,7 +383,7 @@ func (n *logStreamNode) streamFilters(ctx context.Context, lo, hi int64) (matche
 	}
 
 	keysCtx, keysSpan := n.q.b.tracer.Start(ctx, "storagebackend.logs.keys")
-	keys, err := n.q.b.src.LogKeys(keysCtx, n.q.b.tenant, lo, hi)
+	keys, err := n.q.b.src.LogKeys(keysCtx, tenant, lo, hi)
 	keysSpan.SetAttributes(attribute.Int("storage.keys", len(keys)))
 	xspan.End(keysSpan, err)
 	if err != nil {
@@ -766,8 +770,13 @@ func (q *LogQuerier) LabelNames(ctx context.Context, opts logstorage.LabelsOptio
 	// rather than stream-scoped, so only fold them in for an unfiltered listing — a stream selector
 	// can't soundly restrict them.
 	if len(opts.Query.Matchers) == 0 {
+		tenant, err := q.b.tenantFor(ctx)
+		if err != nil {
+			return nil, err
+		}
+
 		lo, hi := seriesWindow(opts.Start, opts.End)
-		keys, err := q.b.src.LogKeys(ctx, q.b.tenant, lo, hi)
+		keys, err := q.b.src.LogKeys(ctx, tenant, lo, hi)
 		if err != nil {
 			return nil, errors.Wrap(err, "log keys")
 		}
@@ -858,7 +867,12 @@ func (q *LogQuerier) recordAttrValues(
 ) error {
 	lo, hi := seriesWindow(opts.Start, opts.End)
 
-	keys, err := q.b.src.LogKeys(ctx, q.b.tenant, lo, hi)
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return err
+	}
+
+	keys, err := q.b.src.LogKeys(ctx, tenant, lo, hi)
 	if err != nil {
 		return errors.Wrap(err, "log keys")
 	}
@@ -871,7 +885,7 @@ func (q *LogQuerier) recordAttrValues(
 			continue
 		}
 
-		got, err := q.b.src.ColumnValues(ctx, q.b.tenant, storage.ValuesRequest{
+		got, err := q.b.src.ColumnValues(ctx, tenant, storage.ValuesRequest{
 			Signal:      signal.Log,
 			AttrKey:     ki.Key,
 			Start:       lo,
@@ -986,10 +1000,15 @@ func (q *LogQuerier) DetectedFields(ctx context.Context, opts logstorage.LabelsO
 
 // logStreams returns the label sets of the streams matching the selector within [start, end].
 func (q *LogQuerier) logStreams(ctx context.Context, start, end time.Time, matchers []logql.LabelMatcher) ([]logqlabels.LabelSet, error) {
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+
 	lo, hi := seriesWindow(start, end)
 	node := logStreamNode{q: q, selector: matchers, prepared: prepareSelector(matchers)}
-	pushed, _, _ := node.streamFilters(ctx, lo, hi)
-	series, err := q.b.src.LogSeries(ctx, q.b.tenant, pushed, lo, hi)
+	pushed, _, _ := node.streamFilters(ctx, tenant, lo, hi)
+	series, err := q.b.src.LogSeries(ctx, tenant, pushed, lo, hi)
 	if err != nil {
 		return nil, errors.Wrap(err, "log series")
 	}
