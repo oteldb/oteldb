@@ -17,13 +17,13 @@
   "dependencies": {
     "@gravity-ui/charts": "^2.1.0",
     "@gravity-ui/icons": "^2.24.1",
-    "@gravity-ui/navigation": "8.1.1",
+    "@gravity-ui/navigation": "8.1.2",
     "@gravity-ui/uikit": "8.4.0",
     "@hello-pangea/dnd": "18.0.1",
-    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query": "^5.108.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router-dom": "^7.18.7"
+    "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
@@ -31,8 +31,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
-    "orval": "8.53.0",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3"
+    "orval": "8.54.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }
