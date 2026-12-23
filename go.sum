@@ -1301,8 +1301,8 @@ github.com/yusufpapurcu/wmi v1.2.4 h1:zFUKzehAFReQwLys1b/iSMl+JQGSCSjtVqQn9bBrPo
 github.com/yusufpapurcu/wmi v1.2.4/go.mod h1:SBZ9tNy3G9/m5Oi98Zks0QjeHVDvuK0qfxQmPyzfmi0=
 github.com/zeebo/xxh3 v1.2.1 h1:67W18w/+gLuaatnXntsbCnNXSPlVvsZ3IA1psG2Yea8=
 github.com/zeebo/xxh3 v1.2.1/go.mod h1:Ixz7D6573Znr/qeF4abgw0rLO/D2WsgAjKl9Z1IwJak=
-go.etcd.io/bbolt v1.5.0 h1:S7GAl7Fxv12yohbwFfIbQCGDWbQbtDGPET4P/bD4lxU=
-go.etcd.io/bbolt v1.5.0/go.mod h1:mkltfYE5aUHQxUct9N9V+Kp7aSjFqjgrhcXIS70Lrdk=
+go.etcd.io/bbolt v1.5.1 h1:v4da8N7R61m6hI4G2EsIU+ulvUSwtYwH9KYUuQZMX+U=
+go.etcd.io/bbolt v1.5.1/go.mod h1:wJ+gvLWjH/eyjGJU4UIt+a8xdTsqv5uk8W8XrutjDN8=
 go.etcd.io/etcd/api/v3 v3.5.4/go.mod h1:5GB2vv4A4AOn3yk7MftYGHkUfGtDHnEraIjym4dYz5A=
 go.etcd.io/etcd/api/v3 v3.7.5 h1:1Q8bv1g6UHmAWcgBvd0N7UANAry0okh6nom2Ko781ps=
 go.etcd.io/etcd/api/v3 v3.7.5/go.mod h1:xG3u97vijDUIg3FfRfUSWyMV3tXILLzdY75Lkq85RdQ=
@@ -1312,10 +1312,10 @@ go.etcd.io/etcd/client/pkg/v3 v3.7.5/go.mod h1:jVpHYdhSwRClLk5VhnBDRbIlA3k8Pwi0P
 go.etcd.io/etcd/client/v3 v3.5.4/go.mod h1:ZaRkVgBZC+L+dLCjTcF1hRXpgZXQPOvnA/Ak/gq3kiY=
 go.etcd.io/etcd/client/v3 v3.7.5 h1:ihR+iurgyFfgkOTJmpPONl2eVB8k0O8DTkyyVZbYGbQ=
 go.etcd.io/etcd/client/v3 v3.7.5/go.mod h1:fc1CoF5c4xoah+92KjxzyQTA3ANaOz6uppPdTPu/nwY=
-go.etcd.io/etcd/pkg/v3 v3.7.4 h1:+EFNlbNYoOWNazTNSBrU+5TCVvxQoDLa0cUN2t/2HUw=
-go.etcd.io/etcd/pkg/v3 v3.7.4/go.mod h1:QUsfihimN6X4RC/hJ+MfcopgfF3tmSAGioodMddxCjw=
-go.etcd.io/etcd/server/v3 v3.7.4 h1:CF4y3CspVWqGO6p76K/M7/+cWDI7NbxpWItTK5QO4GI=
-go.etcd.io/etcd/server/v3 v3.7.4/go.mod h1:DPeTpXLMvAQ24r+uGSe1Ah3tjUpEL4jpzXHRoIRlirU=
+go.etcd.io/etcd/pkg/v3 v3.7.5 h1:MV5J/VQ5iCLlbR9Sz2UzbMLnbIwARwKjowNNczj4RFk=
+go.etcd.io/etcd/pkg/v3 v3.7.5/go.mod h1:5VufzFFKihpiyIvFXADseENpKfL6swdkJ7Y4DAPOL98=
+go.etcd.io/etcd/server/v3 v3.7.5 h1:lmyMIiRN/hSz7PP89g1JvT+rDD77jh/LzZsSEbGDLHM=
+go.etcd.io/etcd/server/v3 v3.7.5/go.mod h1:b35nfwu97LnOKc8L3T5p3fRTrBT2bz1WOdIZkpXb9X8=
 go.etcd.io/raft/v3 v3.7.0 h1:BGzlwx07bLv8PW6OU5HObuz1y4hlPZUXA07pM1mPUh4=
 go.etcd.io/raft/v3 v3.7.0/go.mod h1:6gX6T2X907DjnjsFLODnTxba77stjs84W9gTTI0GUNA=
 go.lsp.dev/jsonrpc2 v1.0.2-0.20261027084609-29989bb0cb15 h1:Jk45932lVj3ARgpfYAqzgvtMhqqFfmZaT92BXXOtYWo=
