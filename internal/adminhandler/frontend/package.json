@@ -20,7 +20,7 @@
     "@gravity-ui/navigation": "8.1.2",
     "@gravity-ui/uikit": "8.4.0",
     "@hello-pangea/dnd": "18.0.1",
-    "@tanstack/react-query": "^5.108.8",
+    "@tanstack/react-query": "^5.108.9",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
