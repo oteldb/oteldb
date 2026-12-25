@@ -41,9 +41,9 @@ func nativeKey(operation string, grid scarecrow.WindowGrid, label string, matche
 	return nativeQueryKey{operation: operation, grid: grid, label: label, matchers: hasher.Sum128()}
 }
 
-func (s *scarecrowScanner) sharingKey(operation string, grid scarecrow.WindowGrid, label string, matchers []*labels.Matcher) nativeQueryKey {
+func (s *scarecrowScanner) sharingKey(tenant signal.TenantID, operation string, grid scarecrow.WindowGrid, label string, matchers []*labels.Matcher) nativeQueryKey {
 	key := nativeKey(operation, grid, label, matchers)
-	key.tenant = s.b.tenant
+	key.tenant = tenant
 	if s.b.sharing.maxCacheBytes <= 0 && operation != "series" {
 		return key
 	}
@@ -74,7 +74,7 @@ func (s *scarecrowScanner) sharingKey(operation string, grid scarecrow.WindowGri
 	if start < math.MinInt64/nsPerMs || start > math.MaxInt64/nsPerMs {
 		return key
 	}
-	key.revision, key.revisionAvailable = source.MetricReadRevision(s.b.tenant, start*nsPerMs)
+	key.revision, key.revisionAvailable = source.MetricReadRevision(tenant, start*nsPerMs)
 	key.cacheable = key.revisionAvailable && s.b.sharing.maxCacheBytes > 0
 	return key
 }

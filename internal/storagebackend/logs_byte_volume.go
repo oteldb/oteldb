@@ -24,6 +24,10 @@ type logByteVolumeSource interface {
 func (n *bucketSamplingNode) tryByteVolume(
 	ctx context.Context, start, end, step, window int64, numSteps int,
 ) (it logqlengine.StepIterator, used bool, err error) {
+	tenant, err := n.src.q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, true, err
+	}
 	src, ok := n.src.q.b.src.(logByteVolumeSource)
 	if !ok || len(n.src.conditions) != 0 {
 		return nil, false, nil
@@ -32,11 +36,11 @@ func (n *bucketSamplingNode) tryByteVolume(
 	if start >= math.MinInt64+window {
 		lo = start - window
 	}
-	matchers, conditions, fullyPushed := n.src.streamFilters(ctx, lo, end)
+	matchers, conditions, fullyPushed := n.src.streamFilters(ctx, tenant, lo, end)
 	if !fullyPushed || len(conditions) != 0 {
 		return nil, false, nil
 	}
-	batches, err := src.LogByteVolume(ctx, n.src.q.b.tenant, start, end,
+	batches, err := src.LogByteVolume(ctx, tenant, start, end,
 		engine.WindowSpec{Step: step, Window: window, Anchor: start}, matchers)
 	if errors.Is(err, fetch.ErrLogByteVolumeUnsupported) {
 		return nil, false, nil

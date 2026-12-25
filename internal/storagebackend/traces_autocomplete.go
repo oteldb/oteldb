@@ -49,6 +49,10 @@ func (q *TraceQuerier) filteredTagValues(ctx context.Context, attr traceql.Attri
 }
 
 func (q *TraceQuerier) autocompleteInput(ctx context.Context, attr traceql.Attribute, opts tracestorage.TagValuesOptions, fields []traceql.Attribute) (iter.Seq2[traceqlengine.Trace, error], error) {
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if !identityAutocomplete(attr, opts.AutocompleteQuery.Matchers) {
 		input, err := q.SelectSpansets(ctx, traceqlengine.SelectSpansetsParams{
 			Op: traceql.SpansetOpAnd, Matchers: opts.AutocompleteQuery.Matchers,
@@ -78,7 +82,7 @@ func (q *TraceQuerier) autocompleteInput(ctx context.Context, attr traceql.Attri
 		}
 	}
 	lo, hi := seriesWindow(opts.Start, opts.End)
-	series, err := q.b.src.TraceSeries(ctx, q.b.tenant, matchers, lo, hi)
+	series, err := q.b.src.TraceSeries(ctx, tenant, matchers, lo, hi)
 	if err != nil {
 		return nil, errors.Wrap(err, "autocomplete trace series")
 	}
