@@ -1,3 +1,6 @@
+{{- if .Values.config.storage.cluster }}
+{{- fail "config.storage.cluster requires the oteldb operator (https://github.com/oteldb/operator)" }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:

@@ -1,0 +1,48 @@
+{{- if .Values.dashboards.enabled }}
+{{- $paths := list }}
+{{- if .Values.dashboards.storage }}
+{{- $paths = append $paths "dashboards/storage/*.json" }}
+{{- end }}
+{{- if .Values.dashboards.clickhouse }}
+{{- $paths = append $paths "dashboards/*.json" }}
+{{- end }}
+{{- range $pattern := $paths }}
+{{- range $path, $_ := $.Files.Glob $pattern }}
+{{- $dashboard := $.Files.Get $path | fromJson }}
+{{- if not $dashboard.uid }}
+{{- fail (printf "invalid Grafana dashboard %s" $path) }}
+{{- end }}
+{{- if eq $dashboard.uid "oteldb-storage-health" }}
+{{- $label := $.Values.dashboards.nodeLabel }}
+{{- if not (has $label (list "instance" "host.name" "host_name")) }}
+{{- fail "dashboards.nodeLabel must be instance, host.name or host_name" }}
+{{- end }}
+{{- range $dashboard.templating.list }}
+{{- if eq .name "node_label" }}
+{{- $_ := set . "current" (dict "text" $label "value" $label) }}
+{{- range .options }}
+{{- $_ := set . "selected" (eq .value $label) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "oteldb.fullname" $ }}-{{ base $path | trimSuffix ".json" }}
+  labels:
+    {{- include "oteldb.labels" $ | nindent 4 }}
+    {{- with $.Values.dashboards.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- with $.Values.dashboards.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+data:
+  {{ base $path }}: |-
+    {{- $dashboard | toPrettyJson | nindent 4 }}
+{{- end }}
+{{- end }}
+{{- end }}

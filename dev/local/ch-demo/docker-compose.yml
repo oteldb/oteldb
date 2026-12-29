@@ -156,6 +156,8 @@ services:
       - ./grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
       - ./grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/default.yml
       - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - ../../../helm/oteldb/dashboards/oteldb.json:/etc/grafana/dashboards/oteldb.json:ro
+      - ../../../helm/oteldb/dashboards/oteldb-internals.json:/etc/grafana/dashboards/oteldb-internals.json:ro
     depends_on:
       - oteldb
       - otelcol

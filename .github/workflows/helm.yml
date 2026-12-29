@@ -1,0 +1,50 @@
+name: Helm chart
+
+on:
+  pull_request:
+    paths: [helm/oteldb/**, .github/workflows/helm.yml]
+  push:
+    branches: [main]
+    paths: [helm/oteldb/**, .github/workflows/helm.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CHART: helm/oteldb
+  REGISTRY: oci://ghcr.io/oteldb/charts
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v5
+      - run: |
+          helm lint --strict "$CHART"
+          helm template test "$CHART" --include-crds > /dev/null
+          helm template test "$CHART" --set dashboards.enabled=true,dashboards.clickhouse=true,ingress.enabled=true,telemetry.serviceMonitor.enabled=true > /dev/null
+          helm package "$CHART" --destination dist
+
+  publish:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.repository == 'oteldb/oteldb'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@v5
+      - name: Publish the chart version from Chart.yaml
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          helm package "$CHART" --destination dist
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          helm push dist/*.tgz "$REGISTRY"

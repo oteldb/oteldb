@@ -69,6 +69,8 @@ persistence:
 
 ingress:
   enabled: false
+  # Named Service port for the HTTP API exposed by this Ingress.
+  port: prom-http
   className: ""
   annotations: {}
     # kubernetes.io/ingress.class: nginx
@@ -138,10 +140,23 @@ telemetry:
     relabelings: []
     metricRelabelings: []
 
-# Extra environment variables. Anything set here wins over the telemetry defaults above.
+# Grafana dashboard sidecar discovery. Select a Prometheus datasource that scrapes
+# the metrics Service port, or one that receives oteldb's OTLP telemetry.
+dashboards:
+  enabled: false
+  labels:
+    grafana_dashboard: "1"
+  annotations: {}
+  storage: true
+  clickhouse: false
+  # For OTLP use host.name, or host_name for normalized resource labels.
+  nodeLabel: instance
+
+# Extra environment variables override telemetry defaults. To export oteldb's own
+# traces or logs, set OTEL_TRACES_EXPORTER or OTEL_LOGS_EXPORTER and the OTLP endpoint.
 env:
   - name: OTEL_LOG_LEVEL
-    value: "DEBUG"
+    value: "INFO"
 
 config:
   # Serve every signal from the embedded github.com/oteldb/storage engine, so no
@@ -181,7 +196,7 @@ config:
     bind: 0.0.0.0:3200
   prometheus:
     bind: 0.0.0.0:9090
-    max_samples: 1_000_000
+    max_samples: 50000000
     timeout: 1m
     enable_negative_offset: true
   loki:
