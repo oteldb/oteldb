@@ -29,7 +29,7 @@ flush, merge and part shape, fetch, cluster RPC failover, and the object-store b
 Open [oteldb · Storage engine health](http://localhost:3000/d/oteldb-storage-health) for
 compaction, memory admission, ingest, WAL, and query and cache health. Grafana provisions it
 alongside the performance dashboard. For an existing Grafana install, import
-[`storage-health.json`](grafana/dashboards/storage-health.json) and select a Prometheus-compatible
+[`storage-health.json`](../../../helm/oteldb/dashboards/storage/storage-health.json) and select a Prometheus-compatible
 data source that receives oteldb's telemetry. Use a storage build that emits the dashboard's
 `storage.memory.pool.bytes` and `storage.tenant.engine.parts` metrics.
 

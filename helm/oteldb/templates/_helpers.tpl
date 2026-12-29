@@ -57,9 +57,9 @@ Empty when the backend keeps nothing locally, in which case no volume is mounted
 */}}
 {{- define "oteldb.dataDir" -}}
 {{- $storage := .Values.config.storage | default dict }}
-{{- if eq (default "memory" $storage.backend) "s3" }}
+{{- if eq $storage.backend "s3" }}
 {{- $storage.wal_dir | default "" }}
-{{- else }}
+{{- else if eq $storage.backend "file" }}
 {{- $storage.dir | default "" }}
 {{- end }}
 {{- end }}
@@ -93,13 +93,15 @@ Container environment: self-telemetry defaults first, then .Values.env. Defaults
 name is already set in .Values.env are dropped, so user values always win.
 */}}
 {{- define "oteldb.env" -}}
-{{- $defaults := list }}
+{{- $defaults := list
+  (dict "name" "OTEL_TRACES_EXPORTER" "value" "none")
+  (dict "name" "OTEL_LOGS_EXPORTER" "value" "none") }}
 {{- if .Values.telemetry.metrics.enabled }}
 {{- $port := .Values.telemetry.metrics.port | int }}
-{{- $defaults = list
+{{- $defaults = concat $defaults (list
   (dict "name" "OTEL_METRICS_EXPORTER" "value" (.Values.telemetry.metrics.exporters | toString))
   (dict "name" "OTEL_EXPORTER_PROMETHEUS_HOST" "value" "0.0.0.0")
-  (dict "name" "OTEL_EXPORTER_PROMETHEUS_PORT" "value" (printf "%d" $port)) }}
+  (dict "name" "OTEL_EXPORTER_PROMETHEUS_PORT" "value" (printf "%d" $port))) }}
 {{- end }}
 {{- $taken := dict }}
 {{- range .Values.env }}

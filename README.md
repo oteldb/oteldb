@@ -61,6 +61,17 @@ docker compose -f dev/local/ch/docker-compose.yml up -d
 
 You can open Grafana dashboard at http://localhost:3000/d/oteldb/oteldb
 
+## Kubernetes
+
+Install the [single-node Helm chart](helm/oteldb) with embedded storage and a persistent volume.
+
+```sh
+helm upgrade --install oteldb oci://ghcr.io/oteldb/charts/oteldb \
+  --namespace telemetry --create-namespace --version 0.24.0
+```
+
+For clustered deployments, install the [oteldb operator](https://github.com/oteldb/operator).
+
 ## Query response compression
 
 The Prometheus, Loki, Tempo and Pyroscope HTTP APIs negotiate gzip or Zstandard with clients
