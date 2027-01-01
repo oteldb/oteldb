@@ -244,7 +244,11 @@ func (s *scarecrowScanner) Series(ctx context.Context, mint, maxt int64, matcher
 	if s.b.sharing == nil {
 		return s.series(ctx, mint, maxt, matchers)
 	}
-	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey("series", scarecrow.WindowGrid{Start: mint, Width: maxt}, "", matchers),
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey(tenant, "series", scarecrow.WindowGrid{Start: mint, Width: maxt}, "", matchers),
 		func(ctx context.Context) ([]labels.Labels, error) { return s.series(ctx, mint, maxt, matchers) },
 		func(values []labels.Labels) (n int64) {
 			n += memsize.Slice(values)
@@ -266,7 +270,11 @@ func (s *scarecrowScanner) AggregateGrid(ctx context.Context, grid scarecrow.Win
 	if s.b.sharing == nil {
 		return s.aggregateGrid(ctx, grid, matchers)
 	}
-	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey("aggregate-grid", grid, "", matchers),
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey(tenant, "aggregate-grid", grid, "", matchers),
 		func(ctx context.Context) ([]scarecrow.GridAggregate, error) {
 			return s.aggregateGrid(ctx, grid, matchers)
 		},
@@ -291,7 +299,11 @@ func (s *scarecrowScanner) AggregateOverTime(ctx context.Context, mint, maxt int
 	if s.b.sharing == nil {
 		return s.aggregateOverTime(ctx, mint, maxt, matchers)
 	}
-	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey("aggregate", scarecrow.WindowGrid{Start: mint, Width: maxt}, "", matchers),
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey(tenant, "aggregate", scarecrow.WindowGrid{Start: mint, Width: maxt}, "", matchers),
 		func(ctx context.Context) ([]scarecrow.WindowAggregate, error) {
 			return s.aggregateOverTime(ctx, mint, maxt, matchers)
 		},
@@ -315,7 +327,11 @@ func (s *scarecrowScanner) CountSeries(ctx context.Context, mint, maxt int64, ma
 	if s.b.sharing == nil {
 		return s.countSeries(ctx, mint, maxt, matchers)
 	}
-	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey("count", scarecrow.WindowGrid{Start: mint, Width: maxt}, "", matchers),
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey(tenant, "count", scarecrow.WindowGrid{Start: mint, Width: maxt}, "", matchers),
 		func(ctx context.Context) (uint64, error) { return s.countSeries(ctx, mint, maxt, matchers) },
 		func(uint64) int64 { return 8 }, func(value uint64) uint64 { return value })
 }
@@ -324,7 +340,11 @@ func (s *scarecrowScanner) CountSeriesBy(ctx context.Context, mint, maxt int64, 
 	if s.b.sharing == nil {
 		return s.countSeriesBy(ctx, mint, maxt, label, matchers)
 	}
-	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey("count-by", scarecrow.WindowGrid{Start: mint, Width: maxt}, label, matchers),
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey(tenant, "count-by", scarecrow.WindowGrid{Start: mint, Width: maxt}, label, matchers),
 		func(ctx context.Context) (map[string]uint64, error) {
 			return s.countSeriesBy(ctx, mint, maxt, label, matchers)
 		},
@@ -342,7 +362,11 @@ func (s *scarecrowScanner) CountSeriesGrid(ctx context.Context, grid scarecrow.W
 	if s.b.sharing == nil {
 		return s.countSeriesGrid(ctx, grid, label, matchers)
 	}
-	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey("count-grid", grid, label, matchers),
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return shareNative(s.sharingContext(ctx), s.b.sharing, s.sharingKey(tenant, "count-grid", grid, label, matchers),
 		func(ctx context.Context) (map[string][]uint64, error) {
 			return s.countSeriesGrid(ctx, grid, label, matchers)
 		},

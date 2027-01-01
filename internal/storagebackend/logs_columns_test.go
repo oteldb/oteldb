@@ -77,7 +77,7 @@ func TestLogRecordColumnCollisions(t *testing.T) {
 				} {
 					n := &logStreamNode{q: b.Logs(), selector: []logql.LabelMatcher{m}}
 					lo, hi := fetchWindow(base.Add(-time.Second), base.Add(time.Second))
-					_, conditions, pushed := n.streamFilters(ctx, lo, hi)
+					_, conditions, pushed := n.streamFilters(ctx, "", lo, hi)
 					assert.False(t, pushed, "a record attribute must not be read from a native column")
 					assert.Empty(t, conditions)
 					it, err := n.EvalPipeline(ctx, logqlengine.EvalParams{Start: base.Add(-time.Second), End: base.Add(time.Second), Limit: 1})

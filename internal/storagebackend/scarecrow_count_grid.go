@@ -16,6 +16,10 @@ import (
 var _ scarecrow.GridSeriesCounter = (*scarecrowScanner)(nil)
 
 func (s *scarecrowScanner) countSeriesGrid(ctx context.Context, grid scarecrow.WindowGrid, label string, matchers []*labels.Matcher) (map[string][]uint64, error) {
+	tenant, err := s.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	const nsPerMs = int64(time.Millisecond)
 	if grid.Start < math.MinInt64/nsPerMs || grid.Start > math.MaxInt64/nsPerMs ||
 		grid.Step <= 0 || grid.Step > math.MaxInt64/nsPerMs ||
@@ -31,7 +35,7 @@ func (s *scarecrowScanner) countSeriesGrid(ctx context.Context, grid scarecrow.W
 	if end > math.MaxInt64/nsPerMs {
 		return nil, scarecrow.ErrCountGridUnsupported
 	}
-	q, err := s.b.queryable().QuerierWithScope(grid.Start-grid.Width+1, end, s.scope)
+	q, err := s.b.queryable(tenant).QuerierWithScope(grid.Start-grid.Width+1, end, s.scope)
 	if err != nil {
 		return nil, err
 	}

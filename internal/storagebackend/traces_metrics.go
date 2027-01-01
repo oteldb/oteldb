@@ -33,9 +33,13 @@ func (q *TraceQuerier) SelectMetricsSpansets(ctx context.Context, p traceqlengin
 // SelectMetricsSpans streams projected spans in the inclusive start-time window.
 // The source rechecks the full expression; index filters remain optional optimizations.
 func (q *TraceQuerier) SelectMetricsSpans(ctx context.Context, p traceqlengine.SelectSpansetsParams) (iterators.Iterator[tracestorage.Span], error) {
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, err
+	}
 	ctx = q.b.queryContext(ctx)
 	lo, hi := fetchWindow(p.Start, p.End)
-	request := fetch.Request{Tenant: q.b.tenant, Signal: signal.Trace, Start: lo, End: hi, Projection: traceMetricsProjection(p.Fields)}
+	request := fetch.Request{Tenant: tenant, Signal: signal.Trace, Start: lo, End: hi, Projection: traceMetricsProjection(p.Fields)}
 	// Only use a single necessary conjunction. Disjunctions and split terms stay residual.
 	if q.b.traceQLPushdown {
 		if pd, ok := buildTracePushdown(p.Op, p.Matchers); ok && len(pd.terms) == 1 && len(pd.terms[0].groups) == 1 {
@@ -44,7 +48,7 @@ func (q *TraceQuerier) SelectMetricsSpans(ctx context.Context, p traceqlengine.S
 			request.AllConditions = true
 		}
 	}
-	input, err := q.b.src.TraceFetcher(q.b.tenant).Fetch(ctx, request)
+	input, err := q.b.src.TraceFetcher(tenant).Fetch(ctx, request)
 	if err != nil {
 		return nil, err
 	}

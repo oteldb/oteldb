@@ -24,9 +24,13 @@ type logSeveritySource interface {
 }
 
 func (q *LogQuerier) hasLogSeverity(ctx context.Context, opts logstorage.LabelsOptions) (bool, error) {
+	tenant, err := q.b.tenantFor(ctx)
+	if err != nil {
+		return false, err
+	}
 	if src, ok := q.b.src.(logSeveritySource); ok && len(opts.Query.Matchers) == 0 {
 		lo, hi := seriesWindow(opts.Start, opts.End)
-		present, err := src.HasLogSeverity(ctx, q.b.tenant, lo, hi)
+		present, err := src.HasLogSeverity(ctx, tenant, lo, hi)
 		if !errors.Is(err, cluster.ErrLogSeverityUnsupported) {
 			return present, err
 		}

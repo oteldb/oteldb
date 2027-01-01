@@ -9,6 +9,7 @@ import (
 	"github.com/oteldb/storage"
 	"github.com/oteldb/storage/engine"
 	"github.com/oteldb/storage/query/fetch"
+	"github.com/oteldb/storage/signal"
 	"go.opentelemetry.io/otel/attribute"
 
 	"github.com/oteldb/oteldb/internal/iterators"
@@ -25,6 +26,10 @@ import (
 func (n *bucketSamplingNode) tryStreamVolumes(
 	ctx context.Context, start, end, step, window int64, numSteps int,
 ) (it logqlengine.StepIterator, used bool, err error) {
+	tenant, err := n.src.q.b.tenantFor(ctx)
+	if err != nil {
+		return nil, true, err
+	}
 	src, ok := n.src.q.b.src.(logByteVolumeSource)
 	if !ok || len(n.src.conditions) != 0 {
 		return nil, false, nil
@@ -33,13 +38,13 @@ func (n *bucketSamplingNode) tryStreamVolumes(
 	if start >= math.MinInt64+window {
 		lo = start - window
 	}
-	if !n.streamVolumeLabels(ctx, lo, end) {
+	if !n.streamVolumeLabels(ctx, tenant, lo, end) {
 		return nil, false, nil
 	}
 
 	ctx, span := n.src.q.b.tracer.Start(ctx, "storagebackend.logs.stream_counts")
 	defer span.End()
-	batches, err := src.LogByteVolume(ctx, n.src.q.b.tenant, start, end,
+	batches, err := src.LogByteVolume(ctx, tenant, start, end,
 		engine.WindowSpec{Step: step, Window: window, Anchor: start}, nil)
 	if errors.Is(err, fetch.ErrLogByteVolumeUnsupported) {
 		return nil, false, nil
@@ -93,7 +98,7 @@ func (n *bucketSamplingNode) tryStreamVolumes(
 }
 
 // streamVolumeLabels checks the normalized label names against the per-record key inventory.
-func (n *bucketSamplingNode) streamVolumeLabels(ctx context.Context, lo, hi int64) bool {
+func (n *bucketSamplingNode) streamVolumeLabels(ctx context.Context, tenant signal.TenantID, lo, hi int64) bool {
 	wanted := make(map[logql.Label]struct{}, len(n.by)+len(n.src.selector))
 	for _, label := range n.by {
 		wanted[label] = struct{}{}
@@ -108,7 +113,7 @@ func (n *bucketSamplingNode) streamVolumeLabels(ctx context.Context, lo, hi int6
 		}
 	}
 
-	keys, err := n.src.q.b.src.LogKeys(ctx, n.src.q.b.tenant, lo, hi)
+	keys, err := n.src.q.b.src.LogKeys(ctx, tenant, lo, hi)
 	if err != nil {
 		return false
 	}

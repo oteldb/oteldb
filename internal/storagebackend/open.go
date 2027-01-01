@@ -36,7 +36,7 @@ import (
 // Open constructs the embedded storage engine and an adapter implementing
 // oteldb's metric query and ingestion interfaces. The returned close func stops and flushes
 // the engine. It is used when [Config.MetricsBackend] is [MetricsBackendStorage].
-func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*Backend, func(context.Context) error, error) {
+func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry, backendOpts ...Option) (*Backend, func(context.Context) error, error) {
 	if err := cfg.validate(); err != nil {
 		return nil, nil, errors.Wrap(err, "storage")
 	}
@@ -162,12 +162,12 @@ func Open(ctx context.Context, cfg Config, lg *zap.Logger, m *app.Telemetry) (*B
 		zap.Int64("metric_series_cache_bytes", settings.MetricSeriesCacheBytes),
 		zap.Bool("reject_out_of_retention", cfg.RejectOutOfRetention),
 	)
-	b := New(store,
+	b := New(store, append([]Option{
 		WithLogParallelism(cfg.LogQueryParallelism),
 		WithNativeQueryCache(resolveCacheBytes(cfg.NativeQueryCacheBytes, func() int64 { return defaultNativeQueryCacheBytes })),
 		WithMeterProvider(m.MeterProvider()),
 		WithTracerProvider(m.TracerProvider()),
-	)
+	}, backendOpts...)...)
 	if cfg.NativeQuerySharing != nil && !*cfg.NativeQuerySharing {
 		b.sharing = nil
 	}
